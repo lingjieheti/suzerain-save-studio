@@ -10,11 +10,11 @@
 
 在选档窗口底部或编辑器左侧点 **赞助作者**，可离线查看微信赞赏码、PayPal 和 USDT 收款码。USDT 使用 **TRON（TRC20）** 网络。
 
-**[下载 v0.24.1 Windows 完整包](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.24.1/SuzerainSaveStudio-0.24.1-Live-Preview-win-x64.zip)** · [发布说明与 SHA-256](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.24.1) · [♡ 赞助作者](SPONSOR.md)
+**[下载 v0.24.2 Windows 完整包](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.24.2/SuzerainSaveStudio-0.24.2-Live-Preview-win-x64.zip)** · [发布说明与 SHA-256](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.24.2) · [♡ 赞助作者](SPONSOR.md)
 
 ![液态玻璃外观的 Windows 编辑器，里奇亚内置示例显示预算、权威和能源](docs/images/rizia-workspace.png)
 
-左侧的悬浮导航用一条短色标标出当前分类。缩窄窗口时，色标会随图标保留。右上角两组按钮分别用来操作当前存档和切换存档。启动时也可以直接选择「实时模式」，入口上标着游戏内快捷键 **Ctrl + F8**。[查看新版选档器](docs/images/save-picker.png)
+在左侧切换相邻分类时，玻璃选中条会沿侧栏滑到下一项。缩窄窗口后，图标旁的短色标仍指向当前页。启动时也可以直接选择「实时模式」，入口上标着游戏内快捷键 **Ctrl + F8**。[侧栏切换实录](docs/images/navigation-glass.gif) · [查看选档器](docs/images/save-picker.png)
 
 [三种材质实拍对比](docs/images/glass-finishes.png) · [按钮反光动图](docs/images/glass-hover.gif) · [四套配色与宽窄窗口](docs/images/appearances.png) · [游戏内面板的模拟预览](docs/images/live-glass-preview.png)
 
@@ -28,6 +28,7 @@
 
 ## 常用数值和收藏
 
+- **随手搜索**。点放大镜或按 **Ctrl+F** 就能输入，按 **↓** 进入结果列表。把刚编辑的数值改回当前值后，可以直接离开该字段，之前可用的「重做」也能继续使用。
 - **跟踪同一字段**。例如在「高级字段」搜索 `PO`，选中公众支持度。游戏再次写入同一个存档后，按 **Ctrl+R** 即可保留搜索和选中项，直接对照新的分值。
 - **查看当前民意**。载入战役，按 **Ctrl+F8**。如果游戏提供该数值，面板会显示当前战役的民意分值，打开期间会随游戏更新。它是游戏内部的支持度分数。桌面端也可在「高级字段」搜索「民意」或 `PO`，查看存档里的公众支持度。
 - **收藏字段**。选中常用或高级字段，在右侧点“收藏字段”。换同一战役的存档后，到“高级字段”点“只看收藏”，可继续编辑这些数值。索德兰和里奇亚各用一份收藏。
