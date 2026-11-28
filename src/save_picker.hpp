@@ -18,7 +18,7 @@ struct State {
     rizia::discovery::Result result;
     std::vector<size_t> rows;
     fs::path choice;
-    fs::path beforeScan;
+    fs::path preferredPath;
     int chosenDemo=0, appearanceIndex=-1, finishIndex=-1;
     typography::ChineseFont fontPreference=typography::Automatic;
     bool stacked=false, positioning=false, pointerReflection=false;
@@ -181,15 +181,16 @@ inline void layout(State& s){
     RedrawWindow(s.win,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);
 }
 inline int selected(const State& s){return ListView_GetNextItem(s.list,-1,LVNI_SELECTED);}
-inline void selection(State& s){
+inline void selection(State& s,bool remember=false){
     int i=selected(s);bool valid=!s.busy&&i>=0&&i<(int)s.rows.size();
     EnableWindow(s.open,valid);
+    if(valid && remember)s.preferredPath=s.result.saves[s.rows[i]].path;
     rawText(s.path,valid?s.result.saves[s.rows[i]].path.wstring():L"");
 }
 #include "save_query.hpp"
 inline void fill(State& s){
-    fs::path keep=std::move(s.beforeScan);s.beforeScan.clear();
-    int current=selected(s);if(current>=0&&current<(int)s.rows.size())keep=s.result.saves[s.rows[current]].path;
+    // Seed the first available result once; only an explicit selection replaces it.
+    const auto& keep=s.preferredPath;
     s.populating=true;SendMessageW(s.list,WM_SETREDRAW,FALSE,0);ListView_DeleteAllItems(s.list);s.rows.clear();
     const auto query=parseSaveQuery(textOf(s.filter));
     int at=-1;auto campaign=(int)SendMessageW(s.campaign,CB_GETCURSEL,0,0);
@@ -212,7 +213,8 @@ inline void fill(State& s){
     }
     if(at<0&&!s.rows.empty())at=0;
     if(at>=0){ListView_SetItemState(s.list,at,LVIS_SELECTED|LVIS_FOCUSED,LVIS_SELECTED|LVIS_FOCUSED);ListView_EnsureVisible(s.list,at,FALSE);}
-    SendMessageW(s.list,WM_SETREDRAW,TRUE,0);InvalidateRect(s.list,nullptr,TRUE);s.populating=false;selection(s);
+    SendMessageW(s.list,WM_SETREDRAW,TRUE,0);InvalidateRect(s.list,nullptr,TRUE);s.populating=false;
+    selection(s,s.preferredPath.empty());
     std::wstring status;
     if(s.rows.size()!=s.result.saves.size() || s.rows.empty())status=std::to_wstring(s.rows.size())+L" / "+std::to_wstring(s.result.saves.size());
     else status=std::to_wstring(s.rows.size())+L" 个存档 · 最新在前";
@@ -230,8 +232,6 @@ inline void start(State& s){
     HWND focus=GetFocus();
     if(focus==s.refresh || focus==s.add || focus==s.open || focus==s.list)
         SetFocus(s.filter);
-    int current=selected(s);
-    if(current>=0&&current<(int)s.rows.size())s.beforeScan=s.result.saves[s.rows[current]].path;
     s.stop();s.cancel.store(false);s.done.store(false);s.error.clear();s.result={};s.rows.clear();
     s.populating=true;ListView_DeleteAllItems(s.list);s.populating=false;s.busy=true;
     layoutSearch(s);
@@ -346,7 +346,7 @@ inline INT_PTR CALLBACK proc(HWND w,UINT m,WPARAM wp,LPARAM lp){
             if(focusSearchWell(s.filter,s.searchFrame,lp))return TRUE;
             break;
         case START_SCAN:
-            s.beforeScan=g.file.lexically_normal();
+            s.preferredPath=g.file.lexically_normal();
             start(s);return TRUE;
         case WM_TIMER:if(wp==1&&s.done.load(std::memory_order_acquire)){KillTimer(w,1);if(s.worker.joinable())s.worker.join();s.busy=false;for(auto h:{s.refresh,s.add})EnableWindow(h,TRUE);fill(s);}return TRUE;
         case WM_COMMAND:{int id=LOWORD(wp);if(id==IDCANCEL){s.stop();EndDialog(w,IDCANCEL);return TRUE;}if(id==IDOK){accept(s);return TRUE;}
@@ -372,7 +372,19 @@ inline INT_PTR CALLBACK proc(HWND w,UINT m,WPARAM wp,LPARAM lp){
             if(id==ADD_FOLDER&&!s.busy){auto path=folder(w);if(!path.empty()){s.roots.push_back(path);extraRoots.push_back(path);start(s);}return TRUE;}break;}
         case WM_NOTIFY:{auto*n=reinterpret_cast<NMHDR*>(lp);if(n->idFrom==LIST){
             if(n->code==NM_CUSTOMDRAW){SetWindowLongPtrW(w,DWLP_MSGRESULT,drawRow(s,*reinterpret_cast<NMLVCUSTOMDRAW*>(lp)));return TRUE;}
-            if(n->code==LVN_ITEMCHANGED&&!s.populating){selection(s);return TRUE;}
+            if(n->code==LVN_ITEMCHANGED&&!s.populating){
+                auto& item=*reinterpret_cast<NMLISTVIEW*>(lp);
+                if((item.uChanged&LVIF_STATE) && ((item.uNewState^item.uOldState)&LVIS_SELECTED))
+                    selection(s,(item.uNewState&LVIS_SELECTED)!=0);
+                return TRUE;
+            }
+            if(n->code==NM_CLICK && !s.populating && !s.busy){
+                // An already highlighted row emits no selection change, including clicks on a subitem.
+                LVHITTESTINFO hit{};hit.pt=reinterpret_cast<NMITEMACTIVATE*>(lp)->ptAction;
+                const int row=ListView_SubItemHitTest(s.list,&hit);
+                if(row>=0 && row==selected(s))selection(s,true);
+                return TRUE;
+            }
             if(n->code==NM_DBLCLK){PostMessageW(w,WM_COMMAND,IDOK,0);return TRUE;}
             if(n->code==LVN_KEYDOWN&&reinterpret_cast<NMLVKEYDOWN*>(lp)->wVKey==VK_RETURN){PostMessageW(w,WM_COMMAND,IDOK,0);return TRUE;}
         }break;}

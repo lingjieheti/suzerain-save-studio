@@ -331,6 +331,74 @@ void testPickerCurrentSave(const fs::path& sample) {
     for(const auto& path:{current,other,newest,current.parent_path(),root})fs::remove(path);
 }
 
+void testPickerFilterSelection(const fs::path& mainSample,const fs::path& riziaSample){
+    const auto root=fs::temp_directory_path()/(L"suzerain-filter-selection-"+writeId());
+    const auto newest=root/L"Slot.json",older=root/L"older"/L"Slot.json",palace=root/L"Palace.json";
+    fs::create_directories(older.parent_path());
+    fs::copy_file(mainSample,newest);fs::copy_file(mainSample,older);fs::copy_file(riziaSample,palace);
+    const auto now=fs::file_time_type::clock::now();
+    fs::last_write_time(newest,now);fs::last_write_time(palace,now-std::chrono::hours(1));
+    fs::last_write_time(older,now-std::chrono::hours(2));
+    loadDocumentBytes(readFile(mainSample),older,0);
+    save_picker::State picker;picker.roots={root};
+    beginPickerScan(picker);finishPickerScan(picker);
+    auto shows=[&](const fs::path& expected){
+        return IsWindowEnabled(picker.open) && fs::path(textOf(picker.path))==expected;
+    };
+    auto campaign=[&](int value){
+        SendMessageW(picker.campaign,CB_SETCURSEL,value,0);
+        SendMessageW(picker.win,WM_COMMAND,MAKEWPARAM(save_picker::CAMPAIGN_FILTER,CBN_SELCHANGE),
+                     reinterpret_cast<LPARAM>(picker.campaign));
+    };
+    check(shows(older),"Initial selection uses the full path of the open save");
+    SetWindowTextW(picker.filter,L"Palace");
+    check(shows(palace),"A matching fallback is available while the preferred save is hidden");
+    SetWindowTextW(picker.filter,L"no such save");
+    check(!IsWindowEnabled(picker.open) && textOf(picker.path).empty(),"Zero results clear the path and disable Open");
+    SendMessageW(picker.win,WM_COMMAND,IDOK,0);
+    check(picker.choice.empty(),"Accept with zero results cannot open the hidden preferred file");
+    SendMessageW(picker.clearSearch,BM_CLICK,0,0);
+    check(shows(older),"Clearing the query restores the older save despite an identically named newer file");
+    campaign(2);
+    check(shows(palace),"Changing campaigns selects a visible match");
+    SendMessageW(picker.win,WM_COMMAND,save_picker::RESCAN,0);
+    finishPickerScan(picker);
+    check(shows(palace),"A rescan keeps a matching save available in the filtered campaign");
+    campaign(0);
+    check(shows(older),"Clearing the campaign after a rescan restores the preferred path");
+    SetWindowTextW(picker.filter,L"Slot");
+    SetFocus(picker.list);SendMessageW(picker.list,WM_KEYDOWN,VK_UP,1);
+    check(shows(newest),"Keyboard navigation selects the other save with the same filename");
+    SetWindowTextW(picker.filter,L"Palace");
+    SetWindowTextW(picker.filter,L"");
+    check(shows(newest),"Broadening a query restores the last keyboard selection");
+    campaign(2);
+    RECT bounds{};ListView_GetSubItemRect(picker.list,0,1,LVIR_BOUNDS,&bounds);
+    NMITEMACTIVATE click{};click.hdr={picker.list,save_picker::LIST,NM_CLICK};click.iItem=-1;
+    click.ptAction={(bounds.left+bounds.right)/2,(bounds.top+bounds.bottom)/2};
+    SendMessageW(picker.win,WM_NOTIFY,save_picker::LIST,reinterpret_cast<LPARAM>(&click));
+    campaign(0);
+    check(shows(palace),"Clicking an already highlighted result in another column makes it the preferred save");
+    SetWindowTextW(picker.filter,L"Slot");
+    check(shows(newest),"A temporary fallback still receives the visible selection");
+    SendMessageW(picker.win,WM_COMMAND,IDOK,0);
+    check(picker.choice==newest,"Accept opens the visible match while the preferred save is filtered out");
+    DestroyWindow(picker.win);
+    loadDocumentBytes(readFile(mainSample),{},demo::sordland);
+    save_picker::State fresh;fresh.roots={root};
+    beginPickerScan(fresh);
+    SetWindowTextW(fresh.filter,L"no initial results");
+    finishPickerScan(fresh);
+    check(fresh.rows.empty() && !IsWindowEnabled(fresh.open),"A new picker can start without matches");
+    SetWindowTextW(fresh.filter,L"");
+    check(fs::path(textOf(fresh.path))==newest,"The first available save is initially selected");
+    fs::last_write_time(palace,now+std::chrono::hours(1));
+    SendMessageW(fresh.win,WM_COMMAND,save_picker::RESCAN,0);finishPickerScan(fresh);
+    check(fs::path(textOf(fresh.path))==newest,"A newer timestamp on refresh does not move the initial selection");
+    DestroyWindow(fresh.win);
+    for(const auto& path:{newest,older,palace,older.parent_path(),root})fs::remove(path);
+}
+
 void testSearchControls(const fs::path& sample) {
     loadDocument(sample,false);
     navigate(4);
@@ -2079,6 +2147,7 @@ int main(int argc,char** argv){
         testSaveQueries();
         testPickerSearchWhileScanning(fs::u8path(argv[1]));
         testPickerCurrentSave(fs::u8path(argv[1]));
+        testPickerFilterSelection(fs::u8path(argv[1]),fs::u8path(argv[2]));
         testSearchControls(fs::u8path(argv[1]));
         testGuideKeyboard();
         testFieldDetailKeyboard(fs::u8path(argv[1]));

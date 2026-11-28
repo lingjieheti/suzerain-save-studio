@@ -1,6 +1,12 @@
-# v0.24.2 Preview — Windows validation
+# v0.24.3 Preview — Windows validation
 
-The Windows x64 archive includes the 0.24.2 desktop editor and the 0.22.0 in-game plugin. The desktop uses Windows GDI and GDI+ to render its own material and icons.
+The Windows x64 archive includes the 0.24.3 desktop editor and the 0.22.0 in-game plugin. The desktop uses Windows GDI and GDI+ to render its own material and icons.
+
+## Keeping the selected save through filters in 0.24.3
+
+In the public 0.24.2 Windows ZIP, we opened an older synthetic save and reopened the picker. Entering a query with no matches and pressing Escape moved the selection to the newest file. Filtering to a different save, then clearing the filter without choosing a row, produced the same switch. In each case the Open button targeted the newly highlighted file.
+
+The 0.24.3 archive restored the earlier file in both scenarios. The native regression tests also cover a campaign switch, refreshing while a file is hidden, making a new selection with the keyboard, clicking a different column of an already highlighted row, and choosing between two files named `Slot.json` in different folders. A temporary match can be opened directly. With zero results, Open stays disabled. If a new save appears during a refresh, a previously highlighted default row stays selected.
 
 ## Navigation, search and draft state in 0.24.2
 
