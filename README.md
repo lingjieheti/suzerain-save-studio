@@ -10,7 +10,7 @@
 
 在选档窗口底部或编辑器左侧点 **赞助作者**，可离线查看微信赞赏码、PayPal 和 USDT 收款码。USDT 使用 **TRON（TRC20）** 网络。
 
-**[下载 v0.24.2 Windows 完整包](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.24.2/SuzerainSaveStudio-0.24.2-Live-Preview-win-x64.zip)** · [发布说明与 SHA-256](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.24.2) · [♡ 赞助作者](SPONSOR.md)
+**[下载 v0.24.3 Windows 完整包](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.24.3/SuzerainSaveStudio-0.24.3-Live-Preview-win-x64.zip)** · [发布说明与 SHA-256](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.24.3) · [♡ 赞助作者](SPONSOR.md)
 
 ![液态玻璃外观的 Windows 编辑器，里奇亚内置示例显示预算、权威和能源](docs/images/rizia-workspace.png)
 
@@ -62,7 +62,9 @@
 | 保存与恢复 | 覆盖与恢复前都会备份当前文件。按 **Ctrl+O** 或把 Suzerain 的 `.bak` 备份拖入编辑器，再按 **Ctrl+S** 选择「另存为」，即可取出 JSON 副本。已移到其他文件夹的备份也适用。 |
 | 界面与语言 | 窄窗口切换为图标导航，支持高 DPI 和 11 种界面语言。部分较长说明及少见报错使用英文。 |
 
-`Ctrl+L` 重开选档器时会选中正在编辑的存档，列表仍按最近修改时间排序。`Ctrl+O` 手动打开，`Ctrl+F` 搜索，`Ctrl+S` 打开修改预览，按 ↑ / ↓ 逐项核对原值和新值。编辑历史支持撤销与重做。备份保存在原档同目录的 `.rizia-backups` 文件夹。
+按 **Ctrl+L** 重开选档器，会选中正在编辑的存档。比如你选了第 3 回合，临时搜第 5 回合再清除搜索，就会回到第 3 回合。如果你在结果里点选了另一份存档，清除搜索会保留这次选择。
+
+`Ctrl+O` 手动打开，`Ctrl+F` 搜索，`Ctrl+S` 打开修改预览，按 ↑ / ↓ 逐项核对原值和新值。编辑历史支持撤销与重做。备份保存在原档同目录的 `.rizia-backups` 文件夹。
 
 侧栏的「使用指南」可切换指南与组件许可。顶部带底色的一侧是当前页。按 **Tab** 移到正文后，可用 **Page Down / Page Up** 翻页。[查看指南界面](docs/images/help-navigation.png)
 
