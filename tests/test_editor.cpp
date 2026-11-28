@@ -292,6 +292,10 @@ void testPickerSearchWhileScanning(const fs::path& sample) {
     check(!picker.busy && GetFocus()==picker.campaign && picker.rows.size()==1 &&
           picker.result.saves[picker.rows.front()].path.filename()==sample.filename(),
           "The first results use the typed query and preserve the new focus");
+    SendMessageW(picker.win,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(picker.searchFrame.left+picker.scale(12),
+                 (picker.searchFrame.top+picker.searchFrame.bottom)/2));
+    check(GetFocus()==picker.filter && textOf(picker.filter)==sample.stem().wstring(),
+          "Clicking the picker magnifier returns to the existing query");
     DestroyWindow(picker.win);
 }
 
@@ -333,6 +337,10 @@ void testSearchControls(const fs::path& sample) {
     auto shown=[](HWND control){return (GetWindowLongPtrW(control,GWL_STYLE)&WS_VISIBLE)!=0;};
     auto clear=ctl(CLEAR_FIELD_SEARCH);
     check(!shown(clear),"An empty search leaves the full input usable");
+    SetFocus(g.grid);
+    const auto area=workspaceGeometry();
+    SendMessageW(g.win,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(px(area.left+12),px(area.toolsY+16)));
+    check(GetFocus()==g.search && textOf(g.search).empty(),"Clicking the field magnifier focuses the search edit");
     const auto allFields=g.rows.size();
     SetWindowTextW(g.search,L"GovernmentBudget");
     check(shown(clear) && !g.rows.empty() && g.rows.size()<allFields,"Typing exposes the clear action and filters the grid");
@@ -521,6 +529,68 @@ void testHistoryShortcuts(const fs::path& sample) {
               "The redone budget remains undoable in the grid");
     }
     check(g.doc->render({})==bytes && readFile(sample)==bytes,"History shortcuts preserve the synthetic source");
+}
+
+void CALLBACK dismissValidationWarning(HWND,UINT,UINT_PTR,DWORD);
+void testDraftMatchesEffectiveValue(const fs::path& sample){
+    const auto bytes=readFile(sample);
+    const auto stamp=fs::last_write_time(sample);
+    loadDocumentBytes(bytes,sample,0);
+    navigate(4);
+    const std::string budget="BaseGame.GovernmentBudget",flag="BaseGame.Faction_OldGuard_Content";
+    selectRow(budget);
+    auto replaceText=[](const wchar_t* value){
+        SendMessageW(g.edit,EM_SETSEL,0,-1);
+        SendMessageW(g.edit,EM_REPLACESEL,TRUE,reinterpret_cast<LPARAM>(value));
+    };
+    replaceText(L"17");
+    check(g.editingDirty && IsWindowEnabled(ctl(HISTORY_UNDO)) && textOf(g.win).front()==L'*',
+          "An unapplied numeric change marks the editor dirty");
+    check(SendMessageW(g.edit,EM_CANUNDO,0,0) && SendMessageW(g.edit,EM_UNDO,0,0) &&
+          textOf(g.edit)==L"10" && !g.editingDirty && !IsWindowEnabled(ctl(HISTORY_UNDO)) &&
+          textOf(g.win)==APP_TITLE && discardIfNeeded(),"Native text undo restores the clean document");
+    command(APPLY,BN_CLICKED);
+    check(g.noticeText==L"没有需要保存的修改" && !g.session->canUndo(),"Applying the saved value creates no history or pending notice");
+    replaceText(L"17");
+    command(APPLY,BN_CLICKED);
+    check(pending().at(budget)=="17" && !g.editingDirty,"Applying a different value stages it");
+    SetWindowTextW(g.edit,L"10");
+    check(g.editingDirty,"The saved value differs from an already staged value");
+    SetWindowTextW(g.edit,L"17");
+    check(!g.editingDirty && pending().at(budget)=="17" && textOf(g.win).front()==L'*',
+          "Restoring the staged value leaves only the genuine pending change");
+    command(HISTORY_UNDO,0);
+    check(pending().empty() && IsWindowEnabled(ctl(HISTORY_REDO)),"Undo restores the saved value and offers redo");
+    for(const auto* value:{L"",L"not a number",L"41"}){
+        replaceText(value);
+        check(g.editingDirty && !IsWindowEnabled(ctl(HISTORY_REDO)) && g.session->canRedo(),
+              "Incomplete, invalid and valid drafts protect their input and preserve the redo history");
+        SendMessageW(g.edit,EM_UNDO,0,0);
+        check(!g.editingDirty && textOf(g.edit)==L"10" && IsWindowEnabled(ctl(HISTORY_REDO)),
+              "Native text undo exposes the same save redo when the draft disappears");
+    }
+    selectRow("BaseGame.PersonalWealth");
+    for(const auto* value:{L"0009223372036854775808",L"0005x"}){
+        SetWindowTextW(g.edit,value);
+        const auto timer=SetTimer(nullptr,0,30,dismissValidationWarning);
+        check(timer!=0,"Schedule dismissal of the invalid resource warning");
+        const bool applied=applyInput();
+        KillTimer(nullptr,timer);
+        check(!applied && g.editingDirty && textOf(g.edit)==value && pending().empty() && g.session->canRedo(),
+              "An overflowing or malformed padded resource remains invalid and preserves the draft and redo");
+    }
+    SetWindowTextW(g.edit,L" 0005 ");
+    check(!g.editingDirty && IsWindowEnabled(ctl(HISTORY_REDO)),"Resource spelling that applies to the same integer leaves redo available");
+    selectRow(flag);
+    for(int id:{BOOL_FALSE,BOOL_TRUE,BOOL_FALSE}){
+        command(id,BN_CLICKED);
+        check(g.editingDirty==(id==BOOL_TRUE) && bool(IsWindowEnabled(ctl(HISTORY_REDO)))==(id==BOOL_FALSE),
+              "Only the other boolean value creates a draft");
+    }
+    command(HISTORY_REDO,0);
+    check(pending().at(budget)=="17" && readFile(sample)==bytes && fs::last_write_time(sample)==stamp,
+          "Redo replays the original edit without writing the source");
+    navigate(0);
 }
 
 void testInspectorLayout(const fs::path& sample){
@@ -1095,6 +1165,115 @@ void testFileToolbarGroups(){
     Theme::use(originalTheme);glass::preferred=originalFinish;glass::systemAllows=originalSystem;
     SetWindowPos(g.win,nullptr,0,0,original.right-original.left,original.bottom-original.top,SWP_NOMOVE|SWP_NOZORDER);
     layout();
+}
+
+void testRailMotion(){
+    const int originalTab=g.tab;
+    const auto finish=glass::preferred;
+    const bool system=glass::systemAllows,motion=glass::motionAllowed;
+    RECT window{};
+    GetWindowRect(g.win,&window);
+    navigate(0);
+    glass::systemAllows=true;glass::motionAllowed=true;glass::preferred=glass::Clear;
+    railMotion::begin(0,1);
+    check(!railMotion::slide.active,"A hidden workspace starts with its selection already in place");
+    SetWindowPos(g.win,nullptr,-24000,-24000,0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE);
+    ShowWindow(g.win,SW_SHOWNOACTIVATE);
+    for(int width:{1160,680}){
+        SetWindowPos(g.win,nullptr,0,0,px(width),px(650),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);
+        navigate(0);
+        railMotion::settle();
+        const auto from=railMotion::lensBounds(ctl(NAV_BASE)),to=railMotion::lensBounds(ctl(NAV_BASE+1));
+        navigate(1);
+        auto& slide=railMotion::slide;
+        check(slide.active && g.tab==1 && EqualRect(&from,&slide.frame),
+              "Adjacent navigation changes page immediately and starts its lens at the previous button");
+        railMotion::advance(slide.since+railMotion::duration/2);
+        check(slide.frame.top>from.top && slide.frame.top<to.top,"The lens passes through the rail between the two buttons");
+        glass::Dib image;
+        RECT parent{};
+        GetClientRect(g.win,&parent);
+        check(image.size(nullptr,parent.right,parent.bottom),"Create an offscreen rail for the moving selection");
+        const LONG topX=to.left+(to.right-to.left)*3/10,bottomX=to.left+(to.right-to.left)*7/10;
+        fill(image.dc,to,Theme::sidebar);
+        glass::tintSegment(image.dc,to,(to.bottom-to.top)/2,Theme::accent,35);
+        const auto flatTop=GetPixel(image.dc,topX,to.top),flatBottom=GetPixel(image.dc,bottomX,to.bottom-1),
+                   flatCenter=GetPixel(image.dc,topX,(to.top+to.bottom)/2);
+        fill(image.dc,to,Theme::sidebar);
+        railMotion::selectionLens(image.dc,to,35);
+        check(GetPixel(image.dc,topX,to.top)!=flatTop && GetPixel(image.dc,bottomX,to.bottom-1)!=flatBottom &&
+              GetPixel(image.dc,topX,(to.top+to.bottom)/2)==flatCenter,
+              "The selected lens gains a localized reflection and lower edge while preserving its reading surface");
+        const LONG x=(slide.frame.left+slide.frame.right)/2;
+        auto sample=[&](HWND surface,LONG y){
+            POINT pt{x,y};
+            MapWindowPoints(g.win,surface,&pt,1);
+            paintWorkspaceChildBackdrop(image.dc,surface);
+            return GetPixel(image.dc,pt.x,pt.y);
+        };
+        for(const auto [surface,y]:{std::pair<HWND,LONG>{ctl(NAV_BASE),from.bottom-1},
+                     {g.win,(from.bottom+to.top)/2},{ctl(NAV_BASE+1),to.top+1}}){
+            const auto illuminated=sample(surface,y);
+            slide.active=false;
+            const auto idle=sample(surface,y);
+            slide.active=true;
+            check(illuminated!=idle,"The same moving pigment crosses each child and the exposed parent gap");
+        }
+        DRAWITEMSTRUCT row{};
+        row.CtlType=ODT_BUTTON;row.itemAction=ODA_DRAWENTIRE;
+        row.CtlID=NAV_BASE;row.hwndItem=ctl(row.CtlID);row.hDC=image.dc;
+        GetClientRect(row.hwndItem,&row.rcItem);
+        const auto sentinel=RGB(221,7,184);
+        fill(image.dc,parent,sentinel);
+        const int rowX=row.rcItem.right/2;
+        check(SendMessageW(row.hwndItem,WM_ERASEBKGND,reinterpret_cast<WPARAM>(image.dc),0)!=0 &&
+              GetPixel(image.dc,rowX,row.rcItem.bottom/2)==sentinel,
+              "A navigation button preserves its last frame until its entire next frame is composed");
+        drawButton(&row);
+        check(GetPixel(image.dc,rowX,row.rcItem.bottom+1)==sentinel,
+              "An owner-draw DC extending beneath a button never paints into the next row");
+        if(width>1000){
+            row.CtlID=NAV_BASE+1;row.hwndItem=ctl(row.CtlID);
+            auto ink=[&](){
+                int count=0;
+                for(int y=row.rcItem.bottom/4;y<row.rcItem.bottom*3/4;++y)
+                    for(int x=px(42);x<row.rcItem.right-px(5);++x)
+                        if(GetPixel(image.dc,x,y)==Theme::sideText)++count;
+                return count;
+            };
+            slide.active=false;drawButton(&row);
+            const int stationary=ink();
+            slide.active=true;
+            const int clip=SaveDC(image.dc);
+            IntersectClipRect(image.dc,0,0,row.rcItem.right,row.rcItem.bottom/2);
+            drawButton(&row);
+            RestoreDC(image.dc,clip);
+            check(stationary>0 && ink()==stationary,
+                  "A partial mid-slide paint preserves the complete selected label on both sides of the clip");
+        }
+        const auto midway=slide.frame;
+        navigate(0);
+        check(slide.active && EqualRect(&midway,&slide.frame),"Rapid reversal starts from the actual rendered position");
+        railMotion::advance(slide.since+railMotion::duration);
+        check(!slide.active,"A completed transition releases the timer and returns to static painting");
+    }
+    railMotion::begin(0,1);
+    SendMessageW(g.win,WM_SIZE,0,0);
+    check(!railMotion::slide.active,"Resizing the rail settles an in-flight selection immediately");
+    railMotion::begin(4,5);
+    check(!railMotion::slide.active,"Navigation across group headings does not animate");
+    railMotion::begin(0,3);
+    check(!railMotion::slide.active,"A distant selection lands directly in its destination");
+    for(int mode:{0,1,2}){
+        glass::preferred=mode==0?glass::Solid:glass::Clear;
+        glass::motionAllowed=mode!=1;glass::systemAllows=mode!=2;
+        railMotion::begin(0,1);
+        check(!railMotion::slide.active,"Solid, reduced motion and suppressed transparency settle immediately");
+    }
+    ShowWindow(g.win,SW_HIDE);
+    SetWindowPos(g.win,nullptr,window.left,window.top,window.right-window.left,window.bottom-window.top,SWP_NOZORDER|SWP_NOACTIVATE);
+    glass::preferred=finish;glass::motionAllowed=motion;glass::systemAllows=system;
+    navigate(originalTab);
 }
 
 void testGuideSegments(){
@@ -1892,6 +2071,7 @@ int main(int argc,char** argv){
         check(RegisterClassW(&wc)!=0,"Register test editor");
         const HWND window=CreateWindowW(wc.lpszClassName,L"",WS_OVERLAPPEDWINDOW,0,0,1120,740,nullptr,nullptr,wc.hInstance,nullptr);
         check(window!=nullptr&&g.grid,"Create hidden editor");
+        testRailMotion();
         testChoiceHintsPreference();
         testBackupRefreshAndRestore(fs::u8path(argv[1]));
         testBackupSaveAs();
@@ -1904,6 +2084,7 @@ int main(int argc,char** argv){
         testFieldDetailKeyboard(fs::u8path(argv[1]));
         testFieldActivation(fs::u8path(argv[1]));
         testHistoryShortcuts(fs::u8path(argv[1]));
+        testDraftMatchesEffectiveValue(fs::u8path(argv[1]));
         testSearch(fs::u8path(argv[1]));
         testPortugueseFieldSearch(fs::u8path(argv[1]),fs::u8path(argv[2]));
         testGuidePrefixSearch(fs::u8path(argv[2]));

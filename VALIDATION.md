@@ -1,6 +1,14 @@
-# v0.24.1 Preview — Windows validation
+# v0.24.2 Preview — Windows validation
 
-The Windows x64 archive includes the 0.24.1 desktop editor and the 0.22.0 in-game plugin. The desktop uses Windows GDI and GDI+ to render its own material and icons.
+The Windows x64 archive includes the 0.24.2 desktop editor and the 0.22.0 in-game plugin. The desktop uses Windows GDI and GDI+ to render its own material and icons.
+
+## Navigation, search and draft state in 0.24.2
+
+The visual reference was the 2026 change to edge shading and highlights in Liquid Glass. The Windows sidebar places the fine reflection on the selected category. The search field uses an inset rim around an opaque typing surface. Tables and resource values keep their solid background. [Apple's WWDC26 design update](https://developer.apple.com/videos/play/wwdc2026/102/?time=1363) · [Materials](https://developer.apple.com/design/human-interface-guidelines/materials) · [Search fields](https://developer.apple.com/design/human-interface-guidelines/search-fields)
+
+On the 0.24.1 public binary, changing a budget from 10 to 17 and undoing the input back to 10 left the unsaved marker active. Closing prompted to discard changes. Clicking the current boolean value had the same effect. We checked both paths on Windows with a synthetic campaign in 0.24.2, including an existing Redo entry. The editor closed cleanly after the draft returned to its current value, and Redo remained available. The source save's bytes and modification time were preserved.
+
+We opened the archived editor with the Rizia sample at 192 DPI and tested 1200 × 790, 800 × 620 and 680 × 485 DIP windows. Recording the sidebar at 60 Hz exposed a partially erased label during the first implementation. After composing each navigation button offscreen and presenting it in a single draw, all three labels remained legible through four adjacent category switches in the final archive. The native editor suite passed 1,862 checks, including repaint clipping. The game DLL matches 0.24.1 byte for byte. [Recorded sidebar transitions](docs/images/navigation-glass.gif)
 
 ## Finding localized fields and saves in 0.24.1
 

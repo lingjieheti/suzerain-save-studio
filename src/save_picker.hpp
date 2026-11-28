@@ -74,9 +74,9 @@ inline void setFonts(State& s){
 inline void layoutSearch(State& s){
     const bool showClear=GetWindowTextLengthW(s.filter)>0;
     RECT input=s.searchFrame;
-    input.left+=s.scale(29);input.top+=s.scale(4);input.right-=s.scale(showClear?30:7);
+    input.left+=s.scale(33);input.top+=s.scale(4);input.right-=s.scale(showClear?38:12);
     MoveWindow(s.filter,input.left,input.top,std::max<LONG>(1,input.right-input.left),s.scale(22),TRUE);
-    MoveWindow(s.clearSearch,s.searchFrame.right-s.scale(28),s.searchFrame.top+s.scale(3),s.scale(24),s.scale(24),TRUE);
+    MoveWindow(s.clearSearch,s.searchFrame.right-s.scale(35),s.searchFrame.top+s.scale(3),s.scale(24),s.scale(24),TRUE);
     visible(s.clearSearch,showClear);
 }
 inline void layout(State& s){
@@ -342,6 +342,9 @@ inline INT_PTR CALLBACK proc(HWND w,UINT m,WPARAM wp,LPARAM lp){
             glass::refreshSettings();
             applyPickerAppearance(s);
             return TRUE;
+        case WM_LBUTTONDOWN:
+            if(focusSearchWell(s.filter,s.searchFrame,lp))return TRUE;
+            break;
         case START_SCAN:
             s.beforeScan=g.file.lexically_normal();
             start(s);return TRUE;

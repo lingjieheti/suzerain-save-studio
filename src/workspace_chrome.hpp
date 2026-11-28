@@ -107,6 +107,109 @@ void drawWorkspaceBackdrop(HDC dc, const RECT& client, const WorkspaceGeometry& 
     if(endRule>a.left)fill(dc,rect(a.left,a.footer+1,endRule-a.left,1),glass::mix(Theme::bg,Theme::line,.70));
 }
 
+// Track the moving selection in rail coordinates so the button HWNDs and the
+// exposed sliver of glass between them share one lens and one animation clock.
+namespace railMotion {
+constexpr UINT_PTR timer=0x524e;
+constexpr DWORD duration=160;
+struct Slide {
+    RECT frame{},target{};
+    LONG startY{};
+    ULONGLONG since{};
+    bool active=false;
+} slide;
+
+RECT lensBounds(HWND button) {
+    RECT box{};
+    GetClientRect(button,&box);
+    MapWindowPoints(button,g.win,reinterpret_cast<POINT*>(&box),2);
+    InflateRect(&box,-px(1),-px(2));
+    return box;
+}
+void repaint(const RECT& first,const RECT& second) {
+    RECT area{};
+    UnionRect(&area,&first,&second);
+    RedrawWindow(g.win,&area,nullptr,RDW_INVALIDATE|RDW_NOERASE|RDW_ALLCHILDREN);
+}
+void settle() {
+    if(!slide.active)return;
+    KillTimer(g.win,timer);
+    slide.active=false;
+    repaint(slide.frame,slide.target);
+}
+void begin(int previous,int next) {
+    if(previous==next)return;
+    const auto old=ctl(NAV_BASE+previous),selected=ctl(NAV_BASE+next);
+    const auto from=slide.active?slide.frame:lensBounds(old);
+    settle();
+    if(!glass::followsPointer() || std::abs(next-previous)!=1 || (previous<5)!=(next<5) ||
+       !IsWindowVisible(old) || !IsWindowVisible(selected) || IsIconic(g.win))return;
+    const auto to=lensBounds(selected);
+    if(IsRectEmpty(&from) || IsRectEmpty(&to) || from.left!=to.left || from.right!=to.right ||
+       from.top==to.top || !SetTimer(g.win,timer,16,nullptr))return;
+    slide={from,to,from.top,GetTickCount64(),true};
+}
+void advance(ULONGLONG now) {
+    if(!slide.active)return;
+    const auto elapsed=now-slide.since;
+    if(!glass::followsPointer() || elapsed>=duration) {settle();return;}
+    const double t=double(elapsed)/duration;
+    const double eased=t*t*(3.-2.*t);
+    const LONG y=slide.startY+LONG(std::lround((slide.target.top-slide.startY)*eased));
+    if(y==slide.frame.top)return;
+    const auto previous=slide.frame;
+    slide.frame=slide.target;
+    OffsetRect(&slide.frame,0,y-slide.target.top);
+    repaint(previous,slide.frame);
+}
+void selectionLens(HDC dc,const RECT& lens,BYTE opacity) {
+    const int width=lens.right-lens.left,height=lens.bottom-lens.top;
+    if(width<2 || height<2)return;
+    const int radius=std::min(width,height)/2;
+    glass::tintSegment(dc,lens,radius,Theme::accent,opacity);
+    // A narrow upper-left reflection and a soft lower-right edge give the
+    // selected capsule depth; the center transmits the rail around its label.
+    static glass::Dib edge;
+    static int palette=-1;
+    if(edge.width!=width || edge.height!=height || palette!=Theme::index()) {
+        if(!edge.size(dc,width,height))return;
+        palette=Theme::index();
+        const double scale=std::clamp(radius/16.,.8,2.8);
+        const auto shade=glass::mix(Theme::accent,RGB(18,26,42),.66);
+        GdiFlush();
+        for(int y=0;y<height;++y)for(int x=0;x<width;++x) {
+            double nx,ny;
+            const double d=glass::contour(x+.5-width*.5,y+.5-height*.5,width*.5,height*.5,radius,nx,ny);
+            const double profile=std::max(0.,1.-std::abs(d/scale+.83)/1.05)*std::clamp(.5-d,0.,1.);
+            const double u=(x+.5)/width;
+            const double key=std::max(0.,-.48*nx-.88*ny)*glass::bump((u-.30)/.32);
+            const double lower=std::max(0.,.40*nx+.92*ny)*glass::bump((u-.69)/.35);
+            double a=0,r=0,g=0,b=0;
+            glass::pigment(a,r,g,b,shade,profile*lower*(Theme::dark()?.46:.29));
+            glass::pigment(a,r,g,b,RGB(255,255,255),profile*key*(Theme::dark()?.53:.86));
+            edge.pixels[y*width+x]=glass::argb(a,r,g,b);
+        }
+    }
+    GdiAlphaBlend(dc,lens.left,lens.top,width,height,edge.dc,0,0,width,height,{AC_SRC_OVER,0,255,AC_SRC_ALPHA});
+}
+void paint(HDC dc,POINT origin,const RECT& client) {
+    auto lens=slide.frame;
+    OffsetRect(&lens,-origin.x,-origin.y);
+    RECT overlap{};
+    if(!IntersectRect(&overlap,&client,&lens))return;
+    const int saved=SaveDC(dc);
+    if(!saved)return;
+    IntersectClipRect(dc,overlap.left,overlap.top,overlap.right,overlap.bottom);
+    const int radius=(lens.bottom-lens.top)/2;
+    selectionLens(dc,lens,35);
+    // The near bevel catches the light as the lens travels up or down.
+    const POINT light{lens.left+(lens.right-lens.left)/3,
+                      slide.target.top>slide.startY?lens.bottom-1:lens.top};
+    glass::glint(dc,lens,radius,light);
+    RestoreDC(dc,saved);
+}
+} // namespace railMotion
+
 // The parent and its child HWNDs sample the same background at their native
 // coordinates. This keeps a floating toolbar continuous through button repaints.
 void paintWorkspaceChildBackdrop(HDC dc, HWND child) {
@@ -142,6 +245,10 @@ void paintWorkspaceChildBackdrop(HDC dc, HWND child) {
     MapWindowPoints(child,g.win,&origin,1);
     GetClientRect(child,&part);
     BitBlt(dc,0,0,part.right,part.bottom,cache.dc,origin.x,origin.y,SRCCOPY);
+    if(railMotion::slide.active && glass::followsPointer()) {
+        const auto id=GetDlgCtrlID(child);
+        if(child==g.win || (id>=NAV_BASE && id<NAV_BASE+8))railMotion::paint(dc,origin,part);
+    }
 }
 
 // Monochrome navigation symbols also identify pages when the sidebar collapses.
@@ -163,7 +270,7 @@ void navSymbol(HDC dc, int id, int x, int y, COLORREF color) {
     icons::draw(dc,symbol,x,y,px(18),color);
 }
 
-void drawButton(const DRAWITEMSTRUCT* d) {
+void drawButtonFace(const DRAWITEMSTRUCT* d) {
     int id = d->CtlID;
     bool disabled = d->itemState & ODS_DISABLED;
     bool hover = GetPropW(d->hwndItem, L"RiziaHover") != nullptr;
@@ -214,7 +321,8 @@ void drawButton(const DRAWITEMSTRUCT* d) {
         if(activeNav && material) {
             // Keep the rail's reflection continuous through the selection.
             // Only its pigment, leading mark and type weight identify the page.
-            glass::tintSegment(d->hDC,lens,lensRadius,Theme::accent,down?54:35);
+            if(!railMotion::slide.active || !glass::followsPointer())
+                railMotion::selectionLens(d->hDC,lens,down?54:35);
             fg=Theme::sideText;
         } else if(activeNav)
             glass::surface(d->hDC,lens,down?Theme::accentHover:Theme::accent,lensRadius,true);
@@ -335,6 +443,29 @@ void drawButton(const DRAWITEMSTRUCT* d) {
         const int diameter=grouped||id==APPEARANCE?std::max(px(6),2*lensRadius-px(6)):px(12);
         RoundRect(d->hDC,focus.left,focus.top,focus.right,focus.bottom,diameter,diameter);
         SelectObject(d->hDC,oldBrush);SelectObject(d->hDC,oldPen);DeleteObject(pen);
+    }
+}
+
+void drawButton(const DRAWITEMSTRUCT* d) {
+    if(d->CtlID<NAV_BASE || d->CtlID>=NAV_BASE+8) {drawButtonFace(d);return;}
+    // Present the rail, lens, icon and type together. A button's parent DC
+    // may expose neighboring rows, or only a dirty strip of this button.
+    const RECT bounds=d->rcItem;
+    const int w=bounds.right-bounds.left,h=bounds.bottom-bounds.top;
+    if(w<=0 || h<=0)return;
+    static glass::Dib frame;
+    if(frame.size(d->hDC,w,h)) {
+        auto layer=*d;
+        layer.hDC=frame.dc;
+        layer.rcItem={0,0,w,h};
+        drawButtonFace(&layer);
+        BitBlt(d->hDC,bounds.left,bounds.top,w,h,frame.dc,0,0,SRCCOPY);
+    } else {
+        const int saved=SaveDC(d->hDC);
+        if(!saved)return;
+        IntersectClipRect(d->hDC,bounds.left,bounds.top,bounds.right,bounds.bottom);
+        drawButtonFace(d);
+        RestoreDC(d->hDC,saved);
     }
 }
 

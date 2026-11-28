@@ -5,7 +5,7 @@
 #include "field_favorites.hpp"
 #include "save_backup.hpp"
 // Native UI. File bytes and history are handled by the independent core modules.
-constexpr wchar_t APP_VERSION[] = L"0.24.1";
+constexpr wchar_t APP_VERSION[] = L"0.24.2";
 enum { NAV_BASE=200, HISTORY_UNDO=220, HISTORY_REDO, CONFIRM_SAVE, PATCH_IMPORT,
        PATCH_EXPORT, BOOL_FALSE, BOOL_TRUE, COPY_KEY, BACKUP_REFRESH, BACKUP_FOLDER,
        BACKUP_RESTORE, BACKUP_CANCEL, HELP_LICENSES, HELP_USAGE, RELOAD, LANGUAGE, EXPORT_CSV, REVIEW_REVERT, APPEARANCE,
@@ -79,6 +79,10 @@ POINT glassPointer(HWND h){
     return {(r.left+r.right)/2,(r.top+r.bottom)/2};
 }
 LRESULT CALLBACK buttonProc(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR){
+    if(m==WM_ERASEBKGND){
+        const auto id=GetDlgCtrlID(h);
+        if(id>=NAV_BASE && id<NAV_BASE+8)return 1;
+    }
     if(m==WM_MOUSEMOVE){
         const bool entering=!GetPropW(h,L"RiziaHover");
         if(entering){
@@ -188,7 +192,10 @@ void applyAppearanceCommand(int command) {
     if(command>=glass::firstFinishCommand && command<glass::headingCommand) {
         const auto finish=static_cast<glass::Finish>(command-glass::firstFinishCommand);
         if(!glass::systemAllows || finish==glass::preferred)return;
-        if(glass::saveFinish(finish))RedrawWindow(g.win,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);
+        if(glass::saveFinish(finish)){
+            railMotion::settle();
+            RedrawWindow(g.win,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);
+        }
         else message(i18n::language<=1?tr(L"无法保存外观设置。"):L"The appearance setting could not be saved.",MB_ICONWARNING);
     }else if(command>=Theme::menuBase && command<fontHeadingCommand) {
         applyAppearance(command-Theme::menuBase);
@@ -205,8 +212,10 @@ void syncAppearance() {
     const bool oldReflection=glass::followsPointer();
     glass::refreshSettings();
     recolorWorkspace(Theme::stored());useChineseFont(typography::stored());
-    if(oldFinish!=glass::effectiveFinish() || oldReflection!=glass::followsPointer())
+    if(oldFinish!=glass::effectiveFinish() || oldReflection!=glass::followsPointer()){
+        railMotion::settle();
         RedrawWindow(g.win,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);
+    }
 }
 void updateStatus(){
     bool loaded=bool(g.doc),any=!pending().empty()||g.editingDirty;
@@ -272,12 +281,37 @@ void showSelected(){
     InvalidateRect(ctl(BOOL_FALSE),nullptr,FALSE);InvalidateRect(ctl(BOOL_TRUE),nullptr,FALSE);
     g.populating=false;updateStatus();
 }
+std::string fieldInput(const rizia::Field& field){
+    return field.is_bool?(g.boolValue?"true":"false"):utf8(trim(textOf(g.edit)));
+}
+std::string unpaddedInteger(const std::string& digits){
+    const auto first=digits.find_first_not_of('0');
+    return first==std::string::npos?"0":digits.substr(first);
+}
+void updateDraftState(){
+    const auto* field=g.doc?g.doc->find(g.selected):nullptr;
+    if(!field || g.tab>=5)return;
+    const auto input=fieldInput(*field),current=effective(field->key);
+    bool changed=input!=current;
+    if(changed && input.size()>1 && input.front()=='0' && input.find_first_not_of("0123456789")==std::string::npos){
+        const auto* def=definition(field->key);
+        if(def && def->nonnegative)changed=unpaddedInteger(input)!=current;
+    }
+    if(changed==g.editingDirty)return;
+    g.editingDirty=changed;
+    toast(changed||!pending().empty()?L"未保存":L"没有需要保存的修改");
+    updateStatus();
+}
 bool stageInput(rizia::EditSession& session){
     const auto* f=g.doc->find(g.selected);if(!f)return false;
     try{
-        std::string value=f->is_bool?(g.boolValue?"true":"false"):utf8(trim(textOf(g.edit)));
+        auto value=fieldInput(*f);
         g.doc->validateChanges({{f->key,value}});auto*d=definition(f->key);
-        if(d&&d->nonnegative){if(value.empty()||!std::all_of(value.begin(),value.end(),[](char c){return c>='0'&&c<='9';}))throw WinFailure(L"资源、上限和军需请输入 0 或正整数，不使用小数、符号或科学计数法。");value=std::to_string(std::stoll(value));}
+        if(d&&d->nonnegative){
+            if(value.empty()||value.find_first_not_of("0123456789")!=std::string::npos)
+                throw WinFailure(L"资源、上限和军需请输入 0 或正整数，不使用小数、符号或科学计数法。");
+            value=unpaddedInteger(value);
+        }
         session.applyBatch({{f->key,value}});
         return true;
     }catch(const std::exception&e){
@@ -528,12 +562,14 @@ void setHelp(){
         L"Ctrl+S  修改预览     Ctrl+F  搜索字段\r\n"
         L"Ctrl+R  重新载入     Ctrl+Z / Y  撤销 / 重做\r\n"
         L"Enter  应用输入\r\n\r\n"
-        L"0.24.1 Preview · Windows 10 / 11 x64\r\n"
+        L"0.24.2 Preview · Windows 10 / 11 x64\r\n"
         L"未完成游戏读档验证。";
     std::wstring crlf;for(wchar_t c:s){if(c==L'\n'&&(crlf.empty()||crlf.back()!=L'\r'))crlf+=L'\r';crlf+=c;}setText(g.helpText,crlf);SendMessageW(g.helpText,EM_SETSEL,0,0);SendMessageW(g.helpText,EM_SCROLLCARET,0,0);
 }
 void navigate(int tab){
     if(tab<0||tab>7||!applyInput(false))return;
+    const bool changed=tab!=g.tab;
+    railMotion::begin(g.tab,tab);
     g.tab=tab;g.restoreArmed=false;g.editingDirty=false;
     if(tab<=5)g.selected=g.pages[tab].preferred;
     if(tab<5){
@@ -542,6 +578,7 @@ void navigate(int tab){
     }
     if(tab==7)setHelp();
     refresh();
+    if(changed && railMotion::slide.active)railMotion::slide.since=GetTickCount64();
     if(tab==5){
         HWND focus=g.rows.empty()?ctl(NAV_BASE+5):g.grid;
         if(g.rows.empty()&&!g.backupCopyTarget.empty()&&IsWindowEnabled(ctl(SAVEAS)))focus=ctl(SAVEAS);
@@ -577,7 +614,7 @@ void loadDocumentBytes(const std::string& bytes,const fs::path& path,int resourc
         g.pages[5]={}; // Review belongs to the discarded edits.
     }else{
         g.pages={};g.selected.clear();g.favoritesOnly=false;
-        if(g.tab>=5)g.tab=0;
+        if(g.tab>=5){railMotion::settle();g.tab=0;}
     }
     g.captions.clear();g.allFields.clear();g.review.clear();g.reviewError.clear();
     activeStory=doc->story;
@@ -856,7 +893,7 @@ void command(int id,int code){
     if(id==SUPPORT_AUTHOR && code==BN_CLICKED){sponsor::show(g.win);return;}
     if(id==APPEARANCE&&code==BN_CLICKED){applyAppearanceCommand(pickAppearance(g.win,ctl(APPEARANCE)));return;}
     if(id==LANGUAGE&&code==CBN_SELCHANGE){changeLanguage();return;}
-    if(id==EDITVALUE&&code==EN_CHANGE&&!g.populating){g.editingDirty=true;toast(L"未保存");updateStatus();return;}
+    if(id==EDITVALUE&&code==EN_CHANGE&&!g.populating){updateDraftState();return;}
     if(id==SEARCH&&code==EN_CHANGE&&!g.populating&&g.tab<5){
         if(applyInput(false)){
             g.pages[g.tab].query=textOf(g.search);
@@ -873,15 +910,21 @@ void command(int id,int code){
     case OPEN:{auto p=pickFile();if(!p.empty())loadDocument(p);break;}case LATEST:chooseSave();break;
     case RELOAD:if(g.demoResource)loadDemo(g.demoResource);else if(g.doc){auto current=g.file;loadDocument(current,true,DocumentLoad::Reload);}break;
     case FOLDER:{auto p=!g.file.empty()?g.file.parent_path():saveFolder();if(fs::exists(p))ShellExecuteW(g.win,L"open",p.c_str(),nullptr,nullptr,SW_SHOWNORMAL);else message(L"默认目录不存在，请手动打开存档。\r\n"+p.wstring());break;}
-    case APPLY:if(applyInput())toast(L"已应用，待保存");break;
+    case APPLY:{
+        const bool changed=g.editingDirty;
+        if(applyInput())toast(pending().empty()?L"没有需要保存的修改":(changed?L"已应用，待保存":L"未保存"));
+        break;
+    }
     case UNDOONE:if(g.session&&!g.selected.empty()){g.session->revertField(g.selected);g.editingDirty=false;refresh();}break;
     case REVIEW_REVERT:{
         const auto key=reviewRevertKey();
         if(!key.empty()&&g.session->revertField(key)){refresh();toast(L"已撤回所选修改");}
         break;
     }
-    case BOOL_FALSE:case BOOL_TRUE:g.boolValue=id==BOOL_TRUE;g.editingDirty=true;rawText(ctl(BOOL_FALSE),displayValue("false",true,i18n::language));rawText(ctl(BOOL_TRUE),displayValue("true",true,i18n::language));
-    InvalidateRect(ctl(BOOL_FALSE),nullptr,FALSE);InvalidateRect(ctl(BOOL_TRUE),nullptr,FALSE);updateStatus();break;
+    case BOOL_FALSE:case BOOL_TRUE:
+        g.boolValue=id==BOOL_TRUE;
+        InvalidateRect(ctl(BOOL_FALSE),nullptr,FALSE);InvalidateRect(ctl(BOOL_TRUE),nullptr,FALSE);
+        updateDraftState();break;
     case EXPORT_CSV:exportCSV();break;case COPY_KEY:copyKey();break;case PRESET99:preset(99);break;case PRESET999:preset(999);break;
     case AUTOCAP:g.autoCap=!g.autoCap;updatePreviewCount();updateStatus();InvalidateRect(ctl(id),nullptr,FALSE);break;
     case FILTER_CHANGED:if(g.tab<5&&applyInput(false)){g.changedOnly=!g.changedOnly;g.pages[g.tab].changedOnly=g.changedOnly;refresh();}break;
@@ -927,11 +970,18 @@ LRESULT CALLBACK windowProc(HWND w,UINT m,WPARAM wp,LPARAM lp){
     if(themeMenuMessage(m,wp,lp))return TRUE;
     switch(m){
     case WM_CREATE:g.win=w;g.dpi=GetDpiForWindow(w);if(!g.dpi)g.dpi=96;createControls();DragAcceptFiles(w,TRUE);return 0;
-    case WM_SIZE:layout();return 0;
+    case WM_SIZE:railMotion::settle();layout();return 0;
+    case WM_TIMER:if(wp==railMotion::timer){railMotion::advance(GetTickCount64());return 0;}break;
     case WM_ACTIVATE:if(LOWORD(wp)!=WA_INACTIVE&&g.grid)syncAppearance();break;
     case WM_SETTINGCHANGE:case WM_SYSCOLORCHANGE:if(g.grid)syncAppearance();break;
     case WM_GETMINMAXINFO:{auto*i=(MINMAXINFO*)lp;RECT area{};SystemParametersInfoW(SPI_GETWORKAREA,0,&area,0);i->ptMinTrackSize={std::min<LONG>(px(680),area.right-area.left),std::min<LONG>(px(485),area.bottom-area.top)};return 0;}
-    case WM_DPICHANGED:g.dpi=HIWORD(wp);{auto*r=(RECT*)lp;SetWindowPos(w,nullptr,r->left,r->top,r->right-r->left,r->bottom-r->top,SWP_NOZORDER|SWP_NOACTIVATE);}fonts();layout();return 0;
+    case WM_DPICHANGED:railMotion::settle();g.dpi=HIWORD(wp);{auto*r=(RECT*)lp;SetWindowPos(w,nullptr,r->left,r->top,r->right-r->left,r->bottom-r->top,SWP_NOZORDER|SWP_NOACTIVATE);}fonts();layout();return 0;
+    case WM_LBUTTONDOWN:
+        if(g.tab<5 && g.search){
+            const auto a=workspaceGeometry();
+            if(focusSearchWell(g.search,rect(a.left,a.toolsY,searchWidth(a),32),lp))return 0;
+        }
+        break;
     case WM_PAINT:paint();return 0;case WM_ERASEBKGND:return 1;
     case WM_DRAWITEM:if(((DRAWITEMSTRUCT*)lp)->CtlType==ODT_BUTTON){
         const auto& item=*reinterpret_cast<DRAWITEMSTRUCT*>(lp);
@@ -1006,7 +1056,7 @@ LRESULT CALLBACK windowProc(HWND w,UINT m,WPARAM wp,LPARAM lp){
             if(c->nmcd.dwDrawStage==CDDS_ITEMPREPAINT){drawWorkspaceRow(*c);return CDRF_SKIPDEFAULT;}}
         }break;}
     case WM_CLOSE:if(discardIfNeeded())DestroyWindow(w);return 0;
-    case WM_DESTROY:PostQuitMessage(0);return 0;
+    case WM_DESTROY:railMotion::settle();PostQuitMessage(0);return 0;
     }}catch(const std::exception&e){message(L"操作没有完成。\r\n\r\n"+wide(e.what()),MB_OK|MB_ICONERROR);}catch(...){message(L"操作没有完成。请重新打开存档后重试。",MB_OK|MB_ICONERROR);}return DefWindowProcW(w,m,wp,lp);
 }
 bool handleEditorShortcut(WPARAM key, HWND focus){

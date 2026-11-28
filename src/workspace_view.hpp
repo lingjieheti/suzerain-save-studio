@@ -77,8 +77,8 @@ void layout() {
     place(ctl(AUTOCAP), a.left, a.presetsY, std::min(270,a.content-2*presetW-14), 31);
     int sw = searchWidth(a);
     const bool showClear=edit && GetWindowTextLengthW(g.search)>0;
-    place(g.search, a.left+29, a.toolsY+6, sw-37-(showClear?24:0), 22);
-    place(ctl(CLEAR_FIELD_SEARCH),a.left+sw-29,a.toolsY+3,26,26);
+    place(g.search, a.left+33, a.toolsY+5, sw-46-(showClear?24:0), 22);
+    place(ctl(CLEAR_FIELD_SEARCH),a.left+sw-34,a.toolsY+4,24,24);
     visible(CLEAR_FIELD_SEARCH,showClear);
     bool compactTools=compactFieldTools(a), stacked=stackAdvancedFilters(a);
     int filtersY=a.toolsY+(stacked?37:0);
@@ -397,8 +397,7 @@ void paint() {
             paintReadingFocus(dc,notes,6);
         }
         if(g.tab<5) {
-            paintInputFrame(dc,rect(a.left,a.toolsY,searchWidth(a),32),g.search,10);
-            icons::draw(dc,icons::Symbol::Search,px(a.left+7),px(a.toolsY+8),px(18),Theme::dim);
+            paintSearchWell(dc,rect(a.left,a.toolsY,searchWidth(a),32),g.dpi,GetFocus()==g.search);
             if(IsWindowVisible(g.edit)) {
                 RECT box{};GetWindowRect(g.edit,&box);MapWindowPoints(nullptr,g.win,(POINT*)&box,2);InflateRect(&box,px(8),px(4));
                 paintInputFrame(dc,box,g.edit,10);

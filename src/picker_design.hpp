@@ -31,7 +31,6 @@ inline void symbol(const State& s,HDC dc,int id,int x,int y,COLORREF color){
     using icons::Symbol;
     Symbol icon;
     switch (id) {
-        case FILTER: icon=Symbol::Search; break;
         case BROWSE: case ADD_FOLDER: icon=Symbol::Folder; break;
         case RESCAN: icon=Symbol::Reload; break;
         case DEMO_MAIN: icon=Symbol::Inventory; break;
@@ -114,8 +113,7 @@ inline void paintFrame(State& s,HDC dc,const RECT& dirty){
     if(auto cached=backdrop(s,dc))
         BitBlt(dc,dirty.left,dirty.top,dirty.right-dirty.left,dirty.bottom-dirty.top,cached,dirty.left,dirty.top,SRCCOPY);
     else ::fill(dc,dirty,Theme::bg);
-    surface(s,dc,s.searchFrame,Theme::input,GetFocus()==s.filter?Theme::focus:Theme::line,glass::enabled()?24:10,GetFocus()==s.filter?2:1);
-    symbol(s,dc,FILTER,s.searchFrame.left+s.scale(8),s.searchFrame.top+s.scale(6),Theme::muted);
+    paintSearchWell(dc,s.searchFrame,s.dpi,GetFocus()==s.filter);
 }
 inline void childBackdrop(State& s,const DRAWITEMSTRUCT& d){
     RECT r=d.rcItem;
