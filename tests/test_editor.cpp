@@ -661,6 +661,84 @@ void testDraftMatchesEffectiveValue(const fs::path& sample){
     navigate(0);
 }
 
+void testPendingFilterOnRowChange(const fs::path& sample){
+    const auto bytes=readFile(sample);
+    const auto stamp=fs::last_write_time(sample);
+    const std::string budget="BaseGame.GovernmentBudget",wealth="BaseGame.PersonalWealth";
+    const rizia::ChangeMap pair={{budget,"15"},{wealth,"10"}};
+    auto start=[&]{
+        loadDocumentBytes(bytes,sample,0);
+        navigate(0);
+        g.session->applyBatch(pair);
+        command(FILTER_CHANGED,BN_CLICKED);
+        selectRow(budget);
+    };
+    auto settle=[]{
+        MSG msg{};
+        while(PeekMessageW(&msg,g.win,reconcilePendingRowsMessage,reconcilePendingRowsMessage,PM_REMOVE))
+            DispatchMessageW(&msg);
+    };
+    start();
+    SetWindowTextW(g.edit,L"10");
+    SetFocus(g.grid);SendMessageW(g.grid,WM_KEYDOWN,VK_DOWN,1);
+    check(g.selected==wealth && !pending().count(budget),"The Down key stages the restored value and reaches the next field");
+    settle();
+    check(g.rows==std::vector<std::string>{wealth} && g.selected==wealth && textOf(g.edit)==L"10" &&
+          ListView_GetNextItem(g.grid,-1,LVNI_SELECTED)==0 && GetFocus()==g.grid,
+          "The pending filter removes the old row and keeps the destination selected and focused");
+    command(HISTORY_UNDO,0);
+    check(g.rows.size()==2 && pending()==pair,"Undo makes the restored field visible again");
+    command(HISTORY_REDO,0);
+    check(g.rows==std::vector<std::string>{wealth},"Redo removes the restored row again");
+    SetWindowTextW(g.edit,L"5");
+    ListView_SetItemState(g.grid,0,0,LVIS_SELECTED);
+    settle();
+    check(g.rows.empty() && !ListView_GetItemCount(g.grid) && g.selected.empty() &&
+          !IsWindowEnabled(g.edit) && g.previewCount==0,"Leaving the last restored row shows an empty filtered list");
+
+    start();
+    SetWindowTextW(g.edit,L"invalid");
+    const auto timer=SetTimer(nullptr,0,30,dismissValidationWarning);
+    check(timer!=0,"Schedule dismissal of the invalid draft warning");
+    SendMessageW(g.grid,WM_KEYDOWN,VK_DOWN,1);
+    MSG warning{};
+    check(PeekMessageW(&warning,g.win,gridValidationMessage,gridValidationMessage,PM_REMOVE),
+          "A rejected row change queues its warning outside the native selection callback");
+    DispatchMessageW(&warning);
+    KillTimer(nullptr,timer);settle();
+    check(!PeekMessageW(&warning,g.win,gridValidationMessage,gridValidationMessage,PM_NOREMOVE) &&
+          g.rows.size()==2 && g.editingDirty && g.selected==budget && pending()==pair &&
+          GetFocus()==g.edit && textOf(g.edit)==L"invalid","One warning preserves the input and both pending rows");
+    SetWindowTextW(g.edit,L"10");
+    selectRow(wealth);
+    SetWindowTextW(g.edit,L"28");SetFocus(g.edit);SendMessageW(g.edit,EM_SETSEL,1,2);
+    settle();
+    check(g.rows==std::vector<std::string>{wealth} && g.editingDirty && textOf(g.edit)==L"28" &&
+          GetFocus()==g.edit && SendMessageW(g.edit,EM_GETSEL,0,0)==MAKELONG(1,2),
+          "Pruning a previous row preserves a new draft and its text selection");
+
+    start();
+    SetWindowTextW(g.edit,L"10");selectRow(wealth);
+    navigate(5);settle();
+    check(g.rows==std::vector<std::string>{wealth} && g.tab==5 && g.review.size()==1,
+          "A queued filter update leaves a newer review page intact");
+    start();
+    SetWindowTextW(g.edit,L"10");selectRow(wealth);
+    loadDocumentBytes(bytes,sample,0);settle();
+    check(!g.changedOnly && g.rows.size()>2 && g.selected==budget && pending().empty() &&
+          readFile(sample)==bytes && fs::last_write_time(sample)==stamp,
+          "A queued filter update after reopening keeps the new document and full list intact");
+    start();
+    SetWindowTextW(g.edit,L"invalid");SendMessageW(g.grid,WM_KEYDOWN,VK_DOWN,1);
+    SetWindowTextW(g.edit,L"15");
+    check(g.gridValidationError.empty() && !g.editingDirty,"Correcting the field cancels a queued warning");
+    loadDocumentBytes(bytes,sample,0);
+    check(PeekMessageW(&warning,g.win,gridValidationMessage,gridValidationMessage,PM_REMOVE),
+          "The obsolete warning message can arrive after replacing the document");
+    DispatchMessageW(&warning);
+    check(!g.editingDirty && g.rows.size()>2 && pending().empty(),"Late validation does not affect the reopened save");
+}
+
 void testInspectorLayout(const fs::path& sample){
     loadDocument(sample,false);
     navigate(4);
@@ -2154,6 +2232,7 @@ int main(int argc,char** argv){
         testFieldActivation(fs::u8path(argv[1]));
         testHistoryShortcuts(fs::u8path(argv[1]));
         testDraftMatchesEffectiveValue(fs::u8path(argv[1]));
+        testPendingFilterOnRowChange(fs::u8path(argv[1]));
         testSearch(fs::u8path(argv[1]));
         testPortugueseFieldSearch(fs::u8path(argv[1]),fs::u8path(argv[2]));
         testGuidePrefixSearch(fs::u8path(argv[2]));
