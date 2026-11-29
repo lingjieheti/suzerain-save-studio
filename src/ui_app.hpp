@@ -5,7 +5,9 @@
 #include "field_favorites.hpp"
 #include "save_backup.hpp"
 // Native UI. File bytes and history are handled by the independent core modules.
-constexpr wchar_t APP_VERSION[] = L"0.24.3";
+constexpr wchar_t APP_VERSION[] = L"0.24.4";
+constexpr UINT reconcilePendingRowsMessage=WM_APP+3;
+constexpr UINT gridValidationMessage=WM_APP+4;
 enum { NAV_BASE=200, HISTORY_UNDO=220, HISTORY_REDO, CONFIRM_SAVE, PATCH_IMPORT,
        PATCH_EXPORT, BOOL_FALSE, BOOL_TRUE, COPY_KEY, BACKUP_REFRESH, BACKUP_FOLDER,
        BACKUP_RESTORE, BACKUP_CANCEL, HELP_LICENSES, HELP_USAGE, RELOAD, LANGUAGE, EXPORT_CSV, REVIEW_REVERT, APPEARANCE,
@@ -35,7 +37,7 @@ struct App {
     std::vector<const rizia::Field*> allFields;
     field_favorites::Keys favorites;
     bool favoritesOnly=false;
-    std::wstring reviewError;
+    std::wstring reviewError,gridValidationError;
     size_t previewCount=0;
     std::map<std::string,std::string> review;
     std::vector<save_backup::Item> backups; int backupIndex=-1;
@@ -67,7 +69,7 @@ const wchar_t* pageTitle(int);void updateCampaign();
 enum class DocumentLoad { Open, Reload };
 void layout();void refresh();void updateStatus();void showSelected();
 void loadDocument(const fs::path&,bool=true,DocumentLoad=DocumentLoad::Open);
-bool applyInput(bool=true);void navigate(int);void refreshBackups();void selectBackup(int);void command(int,int);
+bool applyInput(bool=true,std::wstring* deferredError=nullptr);void navigate(int);void refreshBackups();void selectBackup(int);void command(int,int);
 std::map<std::string,std::string> preparedChanges();
 void updatePreviewCount();
 
@@ -250,6 +252,7 @@ void addRow(int index,const std::vector<std::wstring>&values){
     for(size_t i=1;i<values.size();++i)ListView_SetItemText(g.grid,index,(int)i,const_cast<wchar_t*>(values[i].c_str()));
 }
 void showSelected(){
+    g.gridValidationError.clear();
     g.populating=true;g.editingDirty=false;
     const auto*f=g.doc?g.doc->find(g.selected):nullptr;
     if(!f){setText(g.name,L"选择项目");setText(g.desc,L"");setText(g.oldValue,L"");setText(g.edit,L"");}
@@ -289,6 +292,7 @@ std::string unpaddedInteger(const std::string& digits){
     return first==std::string::npos?"0":digits.substr(first);
 }
 void updateDraftState(){
+    g.gridValidationError.clear();
     const auto* field=g.doc?g.doc->find(g.selected):nullptr;
     if(!field || g.tab>=5)return;
     const auto input=fieldInput(*field),current=effective(field->key);
@@ -299,10 +303,12 @@ void updateDraftState(){
     }
     if(changed==g.editingDirty)return;
     g.editingDirty=changed;
+    if(!changed && g.changedOnly && !pending().count(field->key))
+        PostMessageW(g.win,reconcilePendingRowsMessage,0,0);
     toast(changed||!pending().empty()?L"未保存":L"没有需要保存的修改");
     updateStatus();
 }
-bool stageInput(rizia::EditSession& session){
+bool stageInput(rizia::EditSession& session,std::wstring* deferredError=nullptr){
     const auto* f=g.doc->find(g.selected);if(!f)return false;
     try{
         auto value=fieldInput(*f);
@@ -315,15 +321,20 @@ bool stageInput(rizia::EditSession& session){
         session.applyBatch({{f->key,value}});
         return true;
     }catch(const std::exception&e){
-        HWND input=f->is_bool?ctl(g.boolValue?BOOL_TRUE:BOOL_FALSE):g.edit;
-        message(L"这个值还没有应用。\r\n\r\n"+wide(e.what()),MB_OK|MB_ICONWARNING);
-        SetFocus(input);
+        const auto warning=L"这个值还没有应用。\r\n\r\n"+wide(e.what());
+        if(deferredError)*deferredError=warning;
+        else{
+            g.gridValidationError.clear();
+            HWND input=f->is_bool?ctl(g.boolValue?BOOL_TRUE:BOOL_FALSE):g.edit;
+            message(warning,MB_OK|MB_ICONWARNING);
+            SetFocus(input);
+        }
         return false;
     }
 }
-bool applyInput(bool redraw){
+bool applyInput(bool redraw,std::wstring* deferredError){
     if(!g.doc||g.selected.empty()||!g.editingDirty||g.tab>=5)return true;
-    if(!stageInput(*g.session))return false;
+    if(!stageInput(*g.session,deferredError))return false;
     g.editingDirty=false;
     if(redraw)refresh();
     else{
@@ -331,6 +342,8 @@ bool applyInput(bool redraw){
         if(row!=g.rows.end()){
             const auto value=pending().find(g.selected);
             rowText(int(row-g.rows.begin()),2,value==pending().end()?L"—":displayValue(value->second,g.doc->find(g.selected)->is_bool,i18n::language));
+            if(g.changedOnly && value==pending().end())
+                PostMessageW(g.win,reconcilePendingRowsMessage,0,0);
         }
         updatePreviewCount();updateStatus();
     }
@@ -338,6 +351,47 @@ bool applyInput(bool redraw){
 }
 bool discardIfNeeded(){
     return (pending().empty()&&!g.editingDirty)||localizedMessageBox(g.win,L"还有未保存的修改。放弃这些修改并继续吗？",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES;
+}
+void reconcilePendingRows(){
+    if(g.tab>=5 || !g.changedOnly)return;
+    // Let the list finish moving its selection before removing a row. Navigation,
+    // undo or reload may already have rebuilt the view by the time this runs.
+    const auto count=g.rows.size();
+    for(int i=static_cast<int>(count)-1;i>=0;--i){
+        const auto& key=g.rows[i];
+        if(pending().count(key))continue;
+        if(key==g.selected){
+            if(g.editingDirty)continue;
+            refresh();
+            return;
+        }
+        g.populating=true;
+        g.rows.erase(g.rows.begin()+i);
+        ListView_DeleteItem(g.grid,i);
+        g.populating=false;
+    }
+    if(count!=g.rows.size()){
+        RedrawWindow(g.grid,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);
+        if(g.rows.empty())layout();
+    }
+}
+void showGridValidationError(){
+    auto warning=std::move(g.gridValidationError);
+    g.gridValidationError.clear();
+    if(warning.empty() || !g.editingDirty || g.tab>=5)return;
+    const auto row=std::find(g.rows.begin(),g.rows.end(),g.selected);
+    if(row==g.rows.end())return;
+    // A vetoed native selection can still move the focus rectangle. Restore both
+    // state bits after the notification, without replacing the player's draft.
+    g.populating=true;
+    ListView_SetItemState(g.grid,-1,0,LVIS_SELECTED|LVIS_FOCUSED);
+    const auto index=static_cast<int>(row-g.rows.begin());
+    ListView_SetItemState(g.grid,index,LVIS_SELECTED|LVIS_FOCUSED,LVIS_SELECTED|LVIS_FOCUSED);
+    ListView_SetSelectionMark(g.grid,index);
+    g.populating=false;
+    message(warning,MB_OK|MB_ICONWARNING);
+    const auto* field=g.doc?g.doc->find(g.selected):nullptr;
+    if(field)SetFocus(field->is_bool?ctl(g.boolValue?BOOL_TRUE:BOOL_FALSE):g.edit);
 }
 rizia::ChangeMap linkedCapChanges(){
     rizia::ChangeMap caps;
@@ -562,7 +616,7 @@ void setHelp(){
         L"Ctrl+S  修改预览     Ctrl+F  搜索字段\r\n"
         L"Ctrl+R  重新载入     Ctrl+Z / Y  撤销 / 重做\r\n"
         L"Enter  应用输入\r\n\r\n"
-        L"0.24.3 Preview · Windows 10 / 11 x64\r\n"
+        L"0.24.4 Preview · Windows 10 / 11 x64\r\n"
         L"未完成游戏读档验证。";
     std::wstring crlf;for(wchar_t c:s){if(c==L'\n'&&(crlf.empty()||crlf.back()!=L'\r'))crlf+=L'\r';crlf+=c;}setText(g.helpText,crlf);SendMessageW(g.helpText,EM_SETSEL,0,0);SendMessageW(g.helpText,EM_SCROLLCARET,0,0);
 }
@@ -1003,6 +1057,8 @@ LRESULT CALLBACK windowProc(HWND w,UINT m,WPARAM wp,LPARAM lp){
         command(LOWORD(wp),HIWORD(wp));return 0;
     case WM_APP+1:command(LOWORD(wp),HIWORD(wp));return 0;
     case WM_APP+2:chooseSave();return 0;
+    case reconcilePendingRowsMessage:reconcilePendingRows();return 0;
+    case gridValidationMessage:showGridValidationError();return 0;
     case WM_DROPFILES:{
         HDROP drop=reinterpret_cast<HDROP>(wp);wchar_t path[32768]{};
         const auto length=DragQueryFileW(drop,0,path,32768);
@@ -1023,7 +1079,13 @@ LRESULT CALLBACK windowProc(HWND w,UINT m,WPARAM wp,LPARAM lp){
         if(n->idFrom==GRID){
         if(n->code==LVN_ITEMCHANGING&&!g.populating&&g.tab<5){
             auto*x=(NMLISTVIEW*)lp;
-            if((x->uChanged&LVIF_STATE)&&((x->uOldState^x->uNewState)&LVIS_SELECTED)&&!applyInput(false))return TRUE;
+            if((x->uChanged&LVIF_STATE)&&((x->uOldState^x->uNewState)&LVIS_SELECTED)){
+                if(!g.gridValidationError.empty())return TRUE;
+                if(!applyInput(false,&g.gridValidationError)){
+                    PostMessageW(w,gridValidationMessage,0,0);
+                    return TRUE;
+                }
+            }
         }
         if(n->code==LVN_ITEMCHANGED&&!g.populating){
             const auto*x=(NMLISTVIEW*)lp;

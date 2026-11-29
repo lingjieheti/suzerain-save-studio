@@ -1,6 +1,16 @@
-# v0.24.3 Preview — Windows validation
+# v0.24.4 Preview — Windows validation
 
-The Windows x64 archive includes the 0.24.3 desktop editor and the 0.22.0 in-game plugin. The desktop uses Windows GDI and GDI+ to render its own material and icons.
+The Windows x64 archive includes the 0.24.4 desktop editor and the 0.22.0 in-game plugin. The desktop uses Windows GDI and GDI+ to render its own material and icons.
+
+## Reverting a value in the pending-only list in 0.24.4
+
+In the public 0.24.3 Windows editor, we staged changes to the Sordland budget and personal wealth, enabled the pending-only filter, typed the original budget, and clicked the wealth row. Review showed one change, while the filtered table still showed both rows. Leaving the page and returning removed the extra row.
+
+We repeated the sequence in the 0.24.4 Windows ZIP at 1200 × 790 and 680 × 485 DIP using the mouse and keyboard. The table immediately showed one row. Personal wealth stayed selected, the list kept keyboard focus, and Review showed the same change. Undo restored the budget row and Redo removed it again. The synthetic source file kept its original bytes and modification time.
+
+In the final Windows ZIP, we typed `invalid` in the budget field and clicked personal wealth. A single warning appeared. The budget row stayed selected and its input still read `invalid`. After we corrected the budget to its saved value of 10, one click selected personal wealth and the filtered list immediately showed that one remaining change.
+
+All 11 native suites in `test.ps1` passed locally, including 1,912 editor checks and 58 file I/O checks with synthetic saves. The local run skipped symlink creation and the live clipboard check. The clipboard check runs on GitHub-hosted Windows runners.
 
 ## Keeping the selected save through filters in 0.24.3
 
