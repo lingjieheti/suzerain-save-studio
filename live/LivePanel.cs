@@ -199,6 +199,9 @@ namespace SuzerainSaveStudio.Live
                 case "RiziaDLC.Resources_Budget": return T("王国预算","Royal budget");
                 case "RiziaDLC.Resources_Authority": return T("权威","Authority");
                 case "RiziaDLC.Resources_Energy": return T("能源","Energy");
+                case LiveGame.TvBudget: return T("电视台预算","TV budget");
+                case LiveGame.Wealth: return T("个人财富","Personal wealth");
+                case LiveGame.Stress: return T("压力","Stress");
                 default: return id;
             }
         }
@@ -249,7 +252,7 @@ namespace SuzerainSaveStudio.Live
             snapshot = latest;
             if (previous != null && previous.SameSession(latest) && field != null)
             {
-                if (stepBasis != null && (stepBasis.Value != field.Value || stepBasis.Cap != field.Cap))
+                if (stepBasis != null && (stepBasis.Value != field.Value || stepBasis.Minimum != field.Minimum || stepBasis.Cap != field.Cap))
                 {
                     Select(field);
                     Notice("数值或上限已变化，请重新调整。","Value or cap changed. Adjust again.","",Feedback.Warning);
@@ -483,7 +486,13 @@ namespace SuzerainSaveStudio.Live
         {
             float content = width-2*Inset;
             bool ready = snapshot?.CanEdit == true;
-            bool known = snapshot?.Story=="StoryPack_Main" || snapshot?.Story=="StoryPack_Rizia";
+            string campaignName = snapshot?.Story switch
+            {
+                "StoryPack_Main" => T("索德兰","Sordland"),
+                "StoryPack_Rizia" => T("里奇亚","Rizia"),
+                LiveGame.NeutralLens => T("中立镜头","The Neutral Lens"),
+                _ => ""
+            };
             palette.DrawGlass(new Rect(0,0,width,Height),18,1,glass);
             GUI.Label(new Rect(Inset,10,content-129,37),T("实时编辑","Live editor"),title);
             palette.DrawGlass(new Rect(width-Inset-135,13,135,33),16,1,glass,rail:true);
@@ -497,14 +506,14 @@ namespace SuzerainSaveStudio.Live
             {
                 ClosePanel(); return;
             }
-            string campaign = known
-                ? (snapshot.Story=="StoryPack_Main"?T("索德兰","Sordland"):T("里奇亚","Rizia"))+
+            string campaign = campaignName.Length > 0
+                ? campaignName+
                     "  ·  "+T("回合 ","Turn ")+snapshot.Turn+"  ·  "+T("步骤 ","Step ")+snapshot.Step
                 : T("等待战役","Waiting for a campaign");
-            var opinion = known ? snapshot.PublicOpinion : null;
+            var opinion = snapshot?.PublicOpinion;
             float metadataTop = opinion.HasValue ? 45 : 49;
             Fill(new Rect(Inset,metadataTop+10,7,7),ready ? palette.Success : palette.Muted,3.5f);
-            GUI.Label(new Rect(Inset+14,metadataTop,content-97,26),campaign,caption);
+            DrawFittedLabel(new Rect(Inset+14,metadataTop,content-97,26),campaign,caption);
             if (Button(new Rect(width-Inset-74,metadataTop,74,26),"refresh",T("刷新","Refresh"),quiet:true)) Refresh();
             if (opinion.HasValue)
             {
@@ -522,7 +531,7 @@ namespace SuzerainSaveStudio.Live
                     hasFields ? T("只读","Read only") : T("当前没有可编辑的战役","No editable campaign"),body);
                 string detail = LocalStatus(snapshot?.Status);
                 GUI.Label(new Rect(Inset+14,top+41,content-28,48),
-                    detail != "" ? detail : T("请进入索德兰或里奇亚战役。","Open a Sordland or Rizia campaign."),caption);
+                    detail != "" ? detail : T("请先载入战役存档。","Load a campaign save."),caption);
             }
             else if (snapshot.Find(key) is LiveField selected) DrawEditor(selected,content);
             DrawFooter(content);
@@ -598,8 +607,10 @@ namespace SuzerainSaveStudio.Live
 
             GUI.Label(new Rect(x,173,inside*.40f,22),T("新值","New value"),body);
             if (selected.Cap.HasValue)
-                GUI.Label(new Rect(x+inside*.40f,173,inside*.60f,22),
-                    T("资源上限 ","Resource cap ")+selected.Cap.Value,rightCaption);
+                DrawFittedLabel(new Rect(x+inside*.40f,173,inside*.60f,22),
+                    snapshot.Story == LiveGame.NeutralLens
+                        ? T("范围 ","Range ")+selected.Minimum+" – "+selected.Cap.Value
+                        : T("资源上限 ","Resource cap ")+selected.Cap.Value,rightCaption);
             Rect edit = new Rect(x,197,inside,33);
             if (Event.current.type==EventType.MouseDown && edit.Contains(Event.current.mousePosition)) focused="value";
             bool editing = focused == "value";

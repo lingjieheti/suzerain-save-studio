@@ -9,6 +9,7 @@ for(int lang=0;lang<11;++lang){
  i18n::setLanguage(lang);
  const wchar_t* patchReasons[] = {
   L"Unknown, foreign-story or non-editable field",
+  L"Enter a whole number for this field",
   L"Boolean fields accept only true or false",
   L"Replacement number is too long",
   L"Enter a finite decimal number, not text or an expression",
@@ -26,7 +27,7 @@ for(int lang=0;lang<11;++lang){
  }
  check(tr(L"修改预览  3")==tr(L"修改预览")+L"  3","numeric caption");
  check(tr(L"Campaign")==tr(L"战役")&&tr(L"Campaign")!=tr(L"类型"),"picker campaign header names its content");
- for(const auto* defs:{&baseDefs,&riziaDefs})for(const auto& def:*defs){
+ for(const auto* defs:{&baseDefs,&riziaDefs,&neutralLensDefs})for(const auto& def:*defs){
   std::wstring source=def.label,expected=source;
   if(lang<=1){expected=fieldZh(source.c_str());if(lang==1)expected=i18n::traditional(expected);}
   else if(lang>=3){expected=fieldWest(source,lang);expected=fieldEast(expected,lang);}

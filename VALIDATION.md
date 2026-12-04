@@ -1,6 +1,14 @@
-# v0.24.4 Preview — Windows validation
+# v0.25.0 Preview — Windows validation
 
-The Windows x64 archive includes the 0.24.4 desktop editor and the 0.22.0 in-game plugin. The desktop uses Windows GDI and GDI+ to render its own material and icons.
+Suzerain 4.0.0, Steam build 27088448, provided the story definition, variable types and HUD mappings for The Neutral Lens. The installed game's save writer serializes the top-level `variables` string as a Lua `Variable` table. Its source data and generated game assemblies stay outside the distribution.
+
+Using a synthetic save with all 4,124 DLC definitions plus Sordland, Rizia and two similarly named foreign keys, we changed every one of the 4,121 integer and boolean fields, wrote the file, reopened it and compared every byte against an independently generated expected result. All three strings and every foreign value survived unchanged. All 18 common fields were present. The optional read-only campaign suite also passed against 15 existing Sordland saves and six Rizia saves. No player save was modified.
+
+The native editor tests cover the third demo, DLC-only filters, favorites, patch import/export, missing preset bounds and cross-campaign overwrite/restore protection. Windows GUI checks exercised Chinese and English in four themes at 1280 × 820 and 680 × 485. The TV budget preset changed 4 to 15, the stress preset changed 11 to 0 and Review displayed exactly those two changes.
+
+The 0.25.0 live plugin compiled against assemblies generated from the installed 4.0 game and matching Unity 6000.3.27f2 Windows modules. Simulated tests exercised Veins reads, writes, range changes, the stress portrait, selection of the active campaign and read-only previews of choices. A DLC playthrough, reloading an edited save in gameplay, and a live write inside that campaign remain unverified.
+
+## Earlier Windows releases
 
 ## Reverting a value in the pending-only list in 0.24.4
 

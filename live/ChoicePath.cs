@@ -1,96 +1,91 @@
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
-using PixelCrushers.DialogueSystem;
 
 namespace SuzerainSaveStudio.Live;
 
 internal static class ChoicePath
 {
-    private const int MaxAutomaticEntries = 8;
-    private static readonly Regex PrologueImage = new(
-        @"\A\s*PrologueImage\s*\(\s*""pe_[A-Za-z0-9_]{1,100}""\s*\)\s*;?\s*\z", RegexOptions.CultureInvariant);
+    private const int MaxInstructions = 8;
+    private const string Narrator = "0x010000000000097D";
+    private static readonly Regex Illustration = new(
+        @"\A\s*PrologueImage\s*\(\s*""(?:Prologue/)?pe_[A-Za-z0-9_]{1,100}""\s*\)\s*;?\s*\z",
+        RegexOptions.CultureInvariant);
 
-    internal static string Preview(Response response, bool chinese, bool readingPrologue = false)
+    internal static IntPtr CurrentMenu => VeinsRuntimeManager._runner?._pendingChoices?.Pointer ?? IntPtr.Zero;
+
+    internal static string Preview(string nodeId, bool chinese)
     {
-        // A menu can close or replace its native entries between pointer events.
-        try
-        {
-            return ChoiceEffects.Preview(ReadImmediateScript(response, readingPrologue), chinese);
-        }
-        catch (Exception)
-        {
-            return ChoiceEffects.Preview(null, chinese);
-        }
+        // The menu may close or change its native backing objects between pointer events.
+        try { return ChoiceEffects.Preview(ReadImmediateScript(nodeId), chinese, true); }
+        catch (Exception) { return ChoiceEffects.Preview(null, chinese, true); }
     }
 
-    private static string ReadImmediateScript(Response response, bool readingPrologue)
+    private static string ReadImmediateScript(string nodeId)
     {
-        var entry = response?.destinationEntry;
-        if (entry == null || !response.enabled || entry.isRoot || entry.isGroup ||
-            HasEvent(entry) || !HasPlainSequence(entry)) return null;
+        var pending = VeinsRuntimeManager._runner?._pendingChoices;
+        var choices = pending?.Choices;
+        var nodes = VeinsRuntimeManager.AllNodes;
+        if (choices == null || nodes == null || string.IsNullOrEmpty(nodeId) ||
+            !nodes.TryGetValue(nodeId, out var option) || option?.Id != nodeId ||
+            option.TryCast<FlowDialogueFragmentData>() == null || string.IsNullOrEmpty(option.Parent)) return null;
 
-        var scripts = new List<string>();
-        var visited = new HashSet<int> { entry.id };
-        while (true)
+        // The runner may gather instructions on the way to a choice. They belong only
+        // to that choice, and precede any instructions after the selected line.
+        int selected = -1;
+        for (int i = 0; i < choices.Count; i++)
         {
-            var script = entry.userScript;
-            var illustration = readingPrologue && visited.Count > 1 && script != null &&
-                script.Length <= 200 && PrologueImage.IsMatch(script);
-            if (!illustration && !string.IsNullOrWhiteSpace(script)) scripts.Add(script);
-            var links = entry.outgoingLinks;
-            if (links == null || links.Count != 1) break;
-
-            var link = links[0];
-            if (link == null || link.isConnector || link.originDialogueID != entry.id ||
-                link.originConversationID != entry.conversationID ||
-                link.destinationConversationID != entry.conversationID) break;
-
-            var database = DialogueManager.masterDatabase;
-            var next = database?.GetDialogueEntry(link.destinationConversationID, link.destinationDialogueID);
-            if (next == null || next.conversationID != entry.conversationID ||
-                next.id != link.destinationDialogueID || next.isRoot || next.isGroup ||
-                !string.IsNullOrWhiteSpace(next.conditionsString) || !string.IsNullOrWhiteSpace(next.MenuText) ||
-                !string.IsNullOrWhiteSpace(next.currentLocalizedMenuText))
-                break;
-
-            // The reading prologue places some effects after an illustration and plain narration.
-            var narrator = false;
-            var dialogue = next.DialogueText;
-            var localized = next.currentLocalizedDialogueText;
-            var imported = Field.LookupValue(next.fields, "en");
-            if (!string.IsNullOrWhiteSpace(dialogue) || !string.IsNullOrWhiteSpace(localized) ||
-                !string.IsNullOrWhiteSpace(imported))
-            {
-                if (!illustration || !string.IsNullOrWhiteSpace(next.userScript) ||
-                    !string.IsNullOrWhiteSpace(next.Sequence) || !string.IsNullOrWhiteSpace(next.currentLocalizedSequence) ||
-                    HasMarkup(dialogue) || HasMarkup(localized) || HasMarkup(imported) || next.outgoingLinks?.Count != 1) break;
-                var actor = database.GetActor(next.ActorID);
-                if (actor == null || actor.IsPlayer || actor.Name != "Narrator") break;
-                narrator = true;
-            }
-            // The shipped Articy importer uses a silent Continue() sequence for instructions.
-            // A different sequence or a scene event can dispatch arbitrary gameplay handlers.
-            if (HasEvent(next) || !HasPlainSequence(next)) return null;
-            if (!narrator && next.Sequence?.Trim() != "Continue()") break;
-            if (!visited.Add(next.id) || visited.Count > MaxAutomaticEntries + 1) return null;
-            entry = next;
+            if (choices[i].NodeId != nodeId) continue;
+            if (selected >= 0) return null;
+            selected = i;
         }
-        // A final line comment in one Lua field cannot consume the next field.
+        var paths = pending.InstructionPaths;
+        if (selected < 0 || paths == null || paths.Count != choices.Count) return null;
+        var before = paths[selected];
+        if (before == null || before.Count > MaxInstructions) return null;
+        var scripts = new List<string>();
+        for (int i = 0; i < before.Count; i++)
+        {
+            var item = before[i];
+            if (string.IsNullOrWhiteSpace(item)) continue;
+            if (nodes.TryGetValue(item, out var node))
+            {
+                var instruction = node?.TryCast<FlowInstructionData>();
+                if (instruction == null || node.Id != item || node.Parent != option.Parent) return null;
+                scripts.Add(instruction.Expression);
+            }
+            else scripts.Add(item);
+        }
+
+        var current = option;
+        var visited = new HashSet<string> { nodeId };
+        bool illustration = false;
+        bool prologue = option.Parent is "0x0100000000006702" or "0x0100005200000A0D" or "0x010000C800003F0D";
+        while (!current.IsExitNode && current.OutputPins?.Count == 1)
+        {
+            var ids = current.OutputPins[0]?.NextNodeIds;
+            if (ids?.Count != 1) break;
+            var id = ids[0];
+            if (string.IsNullOrEmpty(id) || !nodes.TryGetValue(id, out var next) || next?.Id != id) return null;
+            if (next.Parent != option.Parent || next.IsStartNode) break;
+            if (!visited.Add(id) || visited.Count > MaxInstructions + 1) return null;
+            var instruction = next.TryCast<FlowInstructionData>();
+            if (instruction != null)
+            {
+                var script = instruction.Expression;
+                illustration = prologue && script != null && script.Length <= 200 && Illustration.IsMatch(script);
+                if (!illustration && !string.IsNullOrWhiteSpace(script)) scripts.Add(script);
+            }
+            else if (next.TryCast<FlowHubData>() == null && next.TryCast<FlowConnectorData>() == null)
+            {
+                var line = next.TryCast<FlowDialogueFragmentData>();
+                if (!illustration || line == null || line.Speaker != Narrator ||
+                    !string.IsNullOrWhiteSpace(line.MenuText) || !string.IsNullOrWhiteSpace(line.StageDirections) ||
+                    string.IsNullOrWhiteSpace(line.Text) || line.Text.Contains('[') || line.Text.Contains('<')) break;
+                illustration = false;
+            }
+            current = next;
+        }
         return string.Join("\n;\n", scripts);
     }
-
-    private static bool HasMarkup(string text) => text != null && (text.Contains('[') || text.Contains('<'));
-
-    private static bool IsPlainSequence(string sequence) =>
-        string.IsNullOrWhiteSpace(sequence) || sequence.Trim() == "Continue()";
-
-    private static bool HasPlainSequence(DialogueEntry entry) =>
-        IsPlainSequence(entry.Sequence) && IsPlainSequence(entry.currentLocalizedSequence) &&
-        string.IsNullOrWhiteSpace(entry.ResponseMenuSequence) && string.IsNullOrWhiteSpace(entry.currentLocalizedResponseMenuSequence);
-
-    private static bool HasEvent(DialogueEntry entry) =>
-        !string.IsNullOrWhiteSpace(entry.sceneEventGuid) ||
-        (entry.onExecute != null &&
-         (entry.onExecute.GetPersistentEventCount() > 0 || entry.onExecute.GetCallsCount() > 0));
 }

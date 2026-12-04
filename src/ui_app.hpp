@@ -5,7 +5,7 @@
 #include "field_favorites.hpp"
 #include "save_backup.hpp"
 // Native UI. File bytes and history are handled by the independent core modules.
-constexpr wchar_t APP_VERSION[] = L"0.24.4";
+constexpr wchar_t APP_VERSION[] = L"0.25.0";
 constexpr UINT reconcilePendingRowsMessage=WM_APP+3;
 constexpr UINT gridValidationMessage=WM_APP+4;
 enum { NAV_BASE=200, HISTORY_UNDO=220, HISTORY_REDO, CONFIRM_SAVE, PATCH_IMPORT,
@@ -219,9 +219,23 @@ void syncAppearance() {
         RedrawWindow(g.win,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);
     }
 }
+struct LensPreset { const char* key; const char* bound; };
+constexpr LensPreset lensPresets[]={
+    {"MediaStory.TV_Budget","MediaStory.TV_Budget_Max"},
+    {"MediaStory.Ilias_Stress","MediaStory.Ilias_Stress_Min"}
+};
+bool lensPresetAvailable(const LensPreset& action){
+    const auto* field=g.doc?g.doc->find(action.key):nullptr;
+    const auto* bound=g.doc?g.doc->find(action.bound):nullptr;
+    return field && !field->is_bool && bound && !bound->is_bool;
+}
 void updateStatus(){
     bool loaded=bool(g.doc),any=!pending().empty()||g.editingDirty;
     for(int id:std::initializer_list<int>{PRESET99,PRESET999,SAVE,PATCH_IMPORT,AUTOCAP,RELOAD})EnableWindow(ctl(id),loaded);
+    if(isNeutralLens()){
+        EnableWindow(ctl(PRESET99),lensPresetAvailable(lensPresets[0]));
+        EnableWindow(ctl(PRESET999),lensPresetAvailable(lensPresets[1]));
+    }
     const bool validReview=loaded&&g.tab==5&&g.reviewError.empty();
     const bool changed=validReview&&!g.review.empty();
     EnableWindow(ctl(CONFIRM_SAVE),changed&&!g.demoResource&&g.backupCopyTarget.empty());
@@ -395,7 +409,7 @@ void showGridValidationError(){
 }
 rizia::ChangeMap linkedCapChanges(){
     rizia::ChangeMap caps;
-    if(!g.doc||isBase()||pending().empty())return caps;
+    if(!g.doc||!isRizia()||pending().empty())return caps;
     for(const char* name:{"Budget","Authority","Energy"}){
         const auto stock=std::string("RiziaDLC.Resources_")+name;
         const auto cap=std::string("RiziaDLC.Rizia_HUDStat_")+name+"_Max";
@@ -437,6 +451,11 @@ std::wstring fileTimeText(const fs::path&p,std::wstring stamp={}){
     if(stamp.empty())stamp=save_backup::lastWriteStamp(p);
     return stamp.empty()?L"未知时间":formatLocalStamp(stamp);
 }
+std::array<const char*,3> campaignMetricKeys(){
+    if(isNeutralLens())return {"MediaStory.Ilias_PersonalWealth","MediaStory.TV_Budget","MediaStory.Ilias_Stress"};
+    if(isRizia())return {riziaResources[0].stock,riziaResources[1].stock,riziaResources[2].stock};
+    return {"BaseGame.GovernmentBudget","BaseGame.PersonalWealth","BaseGame.Economy"};
+}
 void selectBackup(int index){
     g.restoreArmed=false;g.backupIndex=index;g.backupDoc.reset();
     if(index>=0&&index<(int)g.backups.size()){
@@ -446,7 +465,10 @@ void selectBackup(int index){
             auto bv=[](const char*k){auto*f=g.backupDoc->find(k);return f?wide(f->value):L"—";};
             std::wstring s=g.backupCopyTarget.empty()?L"将恢复到当前打开的存档。\r\n恢复前会再次备份当前文件。":L"请将备份另存为独立的 .json 存档。";
             s+=L"\r\n\r\n回合  "+wide(g.backupDoc->turn)+L"   /   "+wide(g.backupDoc->version);
-            for(const std::string& k:(isBase()?std::vector<std::string>{"BaseGame.GovernmentBudget","BaseGame.PersonalWealth","BaseGame.Economy"}:std::vector<std::string>{"RiziaDLC.Resources_Budget","RiziaDLC.Resources_Authority","RiziaDLC.Resources_Energy"})){s+=L"\r\n"+label(k)+L"    "+wide(g.doc->find(k)?g.doc->find(k)->value:"—")+L"  →  "+bv(k.c_str());}
+            for(const auto* key:campaignMetricKeys()){
+                const auto* current=g.doc->find(key);
+                s+=L"\r\n"+label(key)+L"    "+(current?wide(current->value):L"—")+L"  →  "+bv(key);
+            }
             if(g.backupDoc->campaignName!=g.doc->campaignName)s+=L"\r\n\r\n注意：战役名称与当前存档不同。";
             s+=L"\r\n\r\n"+g.backups[index].path.filename().wstring();setText(g.desc,s);
         }catch(const std::exception&e){setText(g.name,L"无法读取这份备份");setText(g.oldValue,L"");setText(g.desc,wide(e.what()));}
@@ -470,9 +492,9 @@ void appendFieldRows(){
     if(!g.doc)return;
     const auto& query=g.pages[g.tab].query;
     const auto input=field_search::trimmed(query);
-    const auto turnKey=!isBase() && (g.tab==0 || g.tab==4) ? riziaTurnSearchKey(input) : nullptr;
+    const auto turnKey=isRizia() && (g.tab==0 || g.tab==4) ? riziaTurnSearchKey(input) : nullptr;
     const char* firstKey=turnKey;
-    if (g.tab==4 && input.size()==2 && _wcsnicmp(input.data(),L"PO",2)==0)
+    if (!isNeutralLens() && g.tab==4 && input.size()==2 && _wcsnicmp(input.data(),L"PO",2)==0)
         firstKey=isBase()?sordlandPublicOpinion:riziaPublicOpinion;
     const auto* first=firstKey?g.doc->find(firstKey):nullptr;
     const auto key=field_search::pastedKey(query);
@@ -616,7 +638,7 @@ void setHelp(){
         L"Ctrl+S  修改预览     Ctrl+F  搜索字段\r\n"
         L"Ctrl+R  重新载入     Ctrl+Z / Y  撤销 / 重做\r\n"
         L"Enter  应用输入\r\n\r\n"
-        L"0.24.4 Preview · Windows 10 / 11 x64\r\n"
+        L"0.25.0 Preview · Windows 10 / 11 x64\r\n"
         L"未完成游戏读档验证。";
     std::wstring crlf;for(wchar_t c:s){if(c==L'\n'&&(crlf.empty()||crlf.back()!=L'\r'))crlf+=L'\r';crlf+=c;}setText(g.helpText,crlf);SendMessageW(g.helpText,EM_SETSEL,0,0);SendMessageW(g.helpText,EM_SCROLLCARET,0,0);
 }
@@ -699,7 +721,7 @@ void loadDemo(int resource){
 }
 fs::path pickFile(bool save=false,int kind=0,HWND owner=nullptr){
     std::vector<wchar_t> buffer(32768,0);std::wstring initialName;
-    if(save)initialName=kind==1?L"Suzerain-custom.patch.txt":(g.demoResource?(isBase()?L"Sordland-demo.json":L"Rizia-demo.json"):g.doc?g.file.stem().wstring()+L".edited.json":L"Suzerain.edited.json");
+    if(save)initialName=kind==1?L"Suzerain-custom.patch.txt":(g.demoResource?(isNeutralLens()?L"Neutral-Lens-demo.json":isBase()?L"Sordland-demo.json":L"Rizia-demo.json"):g.doc?g.file.stem().wstring()+L".edited.json":L"Suzerain.edited.json");
     fs::path initial=!g.file.empty()?g.file.parent_path():saveFolder();
     if(save&&kind==0&&!g.backupCopyTarget.empty()){
         initial=g.backupCopyTarget.parent_path();
@@ -723,7 +745,10 @@ fs::path pickFile(bool save=false,int kind=0,HWND owner=nullptr){
 #include "save_picker.hpp"
 void preset(int number){
     if(!g.doc||!applyInput(false))return;std::map<std::string,std::string> batch;
-    if(isBase()){
+    if(isNeutralLens()){
+        const auto& action=lensPresets[number==99?0:1];
+        if(lensPresetAvailable(action))batch[action.key]=effective(action.bound);
+    }else if(isBase()){
         std::string key=number==99?"BaseGame.GovernmentBudget":"BaseGame.PersonalWealth";
         if(g.doc->find(key)){std::ostringstream value;value<<std::setprecision(15)<<(std::stod(effective(key))+5);batch[key]=value.str();}
     }else
@@ -831,12 +856,14 @@ void copyKey(){
 const wchar_t* pageTitle(int page){
     const wchar_t*r[]={L"资源与经济",L"军备库存",L"家族与人物",L"外交谈判",L"高级字段",L"修改预览",L"备份管理",L"使用指南"};
     const wchar_t*b[]={L"Economy",L"Politics",L"People",L"Diplomacy & military",L"高级字段",L"修改预览",L"备份管理",L"使用指南"};
+    const wchar_t* lens[]={L"Money & stress",L"Ratings & broadcasts",L"Relationships",L"Editorial style"};
+    if(isNeutralLens() && page<4)return lens[page];
     return isBase()?b[page]:r[page];
 }
 void updateCampaign(){
     for(int i=0;i<8;++i)setText(ctl(NAV_BASE+i),pageTitle(i));
-    setText(ctl(PRESET99),isBase()?L"Budget +5":L"资源设为 99");
-    setText(ctl(PRESET999),isBase()?L"Wealth +5":L"资源设为 999");
+    setText(ctl(PRESET99),isNeutralLens()?L"Max TV budget":isBase()?L"Budget +5":L"资源设为 99");
+    setText(ctl(PRESET999),isNeutralLens()?L"Min stress":isBase()?L"Wealth +5":L"资源设为 999");
 }
 void changeLanguage(){
     if(!applyInput(false)){SendMessageW(ctl(LANGUAGE),CB_SETCURSEL,i18n::language,0);return;}
@@ -980,7 +1007,7 @@ void command(int id,int code){
         InvalidateRect(ctl(BOOL_FALSE),nullptr,FALSE);InvalidateRect(ctl(BOOL_TRUE),nullptr,FALSE);
         updateDraftState();break;
     case EXPORT_CSV:exportCSV();break;case COPY_KEY:copyKey();break;case PRESET99:preset(99);break;case PRESET999:preset(999);break;
-    case AUTOCAP:g.autoCap=!g.autoCap;updatePreviewCount();updateStatus();InvalidateRect(ctl(id),nullptr,FALSE);break;
+    case AUTOCAP:if(!isRizia())break;g.autoCap=!g.autoCap;updatePreviewCount();updateStatus();InvalidateRect(ctl(id),nullptr,FALSE);break;
     case FILTER_CHANGED:if(g.tab<5&&applyInput(false)){g.changedOnly=!g.changedOnly;g.pages[g.tab].changedOnly=g.changedOnly;refresh();}break;
     case FILTER_FAVORITES:
         if(g.tab==4&&applyInput(false)){g.favoritesOnly=!g.favoritesOnly;refresh();}

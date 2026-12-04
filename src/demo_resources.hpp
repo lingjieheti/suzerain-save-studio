@@ -3,6 +3,7 @@
 namespace demo {
 constexpr int sordland = 202;
 constexpr int rizia = 203;
+constexpr int neutralLens = 208;
 
 inline std::string bytes(int id) {
     HMODULE module = GetModuleHandleW(nullptr);

@@ -32,7 +32,7 @@ int main(int argc, char** argv) {
             check(displayValue("false",true,language)==L"No", "Invalid language false fallback");
         }
         // Displaying values must not change the editing/serialization contract.
-        for (const std::string story : {"StoryPack_Main","StoryPack_Rizia"}) {
+        for (const std::string story : {"StoryPack_Main","StoryPack_Rizia",rizia::kNeutralLensStory}) {
             const std::string prefix=rizia::fieldPrefix(story);
             const std::string json="{\"currentStoryPack\":\""+story+"\",\"variables\":\"Variable={ [\\\""+prefix+"Flag\\\"] = true, [\\\""+prefix+"Budget\\\"] = -5 }\"}";
             const auto doc=rizia::Document::parse(json);
@@ -65,7 +65,7 @@ int main(int argc, char** argv) {
             for (const auto& field:doc.fields) {
                 ++fields;
                 if (field.is_bool) ++booleans; else ++numbers;
-                check(field.key.rfind(rizia::fieldPrefix(doc.story),0)==0, "Foreign field exposed");
+                check(rizia::keyBelongsToStory(field.key,doc.story), "Foreign field exposed");
                 for (int language=0;language<11;++language) {
                     const auto shown=displayValue(field.value,field.is_bool,language);
                     if (field.is_bool) {

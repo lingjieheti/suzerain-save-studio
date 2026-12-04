@@ -156,6 +156,51 @@ void storyIsolation() {
     check(rizia::isSupportedStory("StoryPack_Main") && rizia::isSupportedStory("StoryPack_Rizia") && !rizia::isSupportedStory("StoryPack_Sordland"), "Only verified story identifiers supported");
     check(rizia::fieldPrefix("StoryPack_Main") == "BaseGame." && rizia::fieldPrefix("StoryPack_Rizia") == "RiziaDLC." && rizia::fieldPrefix("unknown").empty(), "Prefix mapping is exact");
 }
+void neutralLensIsolation() {
+    const std::string table = R"(Variable={
+        ["MediaStory.TV_Budget"]=4,
+        ["MediaStoryIsolated.AfterHours_Manos_LeftEarly"]=false,
+        ["MediaStorySetup.CurrentStep"]=1,
+        ["MediaStoryUI.Compass_Player_X"]=0,
+        ["MediaStorySupport.Codex_Characters_Business_LoukasArvos"]=true,
+        ["MediaStoryText.Show_Slogan"]="keep exactly",
+        ["MediaStory.TV_Rating_HistoricalData"]="0,0",
+        ["MediaStoryImposter.TV_Budget"]=21,
+        ["MediaStorySupport2.Flag"]=true,
+        ["BaseGame.GovernmentBudget"]=7,
+        ["RiziaDLC.Resources_Budget"]=8
+    };)";
+    auto raw = wrap(table);
+    raw.replace(raw.find("StoryPack_Rizia"), std::string("StoryPack_Rizia").size(), rizia::kNeutralLensStory);
+    const auto doc = rizia::Document::parse(raw);
+    check(doc.story == rizia::kNeutralLensStory && doc.fields.size() == 5, "DLC exposes the five present scalar values");
+    check(rizia::keyBelongsToStory("MediaStoryText.Show_Slogan", doc.story) && !doc.find("MediaStoryText.Show_Slogan"),
+          "DLC text namespace is recognized but string data stays untouched");
+    check(!doc.find("MediaStory.TV_Rating_HistoricalData"), "Ratings history remains opaque");
+    check(doc.render({}) == raw, "No-op preserves every byte of the mixed DLC save");
+    for (const auto& field : doc.fields) {
+        const std::string value = field.is_bool ? (field.value == "true" ? "false" : "true") : "-2";
+        auto expected = raw;
+        expected.replace(field.start, field.end - field.start, value);
+        const auto actual = doc.render({{field.key, value}});
+        check(actual == expected && rizia::Document::parse(actual).find(field.key)->value == value,
+              "Only the selected DLC scalar's original bytes change");
+    }
+    for (const auto* key : {"MediaStoryImposter.TV_Budget","MediaStorySupport2.Flag","BaseGame.GovernmentBudget",
+                            "RiziaDLC.Resources_Budget","MediaStory.","MediaStoryUI","OtherMod.TV_Budget"}) {
+        check(!rizia::keyBelongsToStory(key, doc.story) && !doc.find(key), "Foreign or malformed DLC namespace excluded");
+        rejects([&] { doc.render({{key, "1"}}); }, "Writing a foreign or malformed key is rejected");
+    }
+    rejects([&] { doc.render({{"MediaStory.TV_Budget", "1.2"}}); }, "DLC integers reject fractional replacements");
+    rejects([&] { doc.render({{"MediaStorySetup.CurrentStep", "1e-2"}}); }, "DLC integer validation also covers secondary namespaces");
+    for (const auto* oldStory : {"StoryPack_Main", "StoryPack_Rizia"}) {
+        auto oldRaw = raw;
+        oldRaw.replace(oldRaw.find(rizia::kNeutralLensStory), std::string(rizia::kNeutralLensStory).size(), oldStory);
+        const auto oldDoc = rizia::Document::parse(oldRaw);
+        check(oldDoc.fields.size() == 1, "Existing campaigns ignore all DLC fields in mixed saves");
+        rejects([&] { oldDoc.render({{"MediaStory.TV_Budget", "1"}}); }, "DLC changes cannot cross into existing campaigns");
+    }
+}
 void malformed() {
     for (const auto& raw : {"{}", "[]", "{\"variables\":0}", "{\"variables\":\"\"}",
                            "{\"x\":1,\"x\":2}", "{\"x\":1,}", "{\"x\":[1,]}",
@@ -210,9 +255,10 @@ void fixtureSave(const std::string& path) {
     check(d.fields.size() >= 3, "Fixture exposes resource fields");
     check(d.render({}) == raw, "Fixture no-op is byte-identical");
     const bool main = d.story == "StoryPack_Main";
-    auto b = d.find(main ? "BaseGame.GovernmentBudget" : "RiziaDLC.Resources_Budget");
-    auto a = d.find(main ? "BaseGame.PersonalWealth" : "RiziaDLC.Resources_Authority");
-    const rizia::Field* e = d.find("RiziaDLC.Resources_Energy");
+    const bool lens = d.story == rizia::kNeutralLensStory;
+    auto b = d.find(lens ? "MediaStory.TV_Budget" : main ? "BaseGame.GovernmentBudget" : "RiziaDLC.Resources_Budget");
+    auto a = d.find(lens ? "MediaStory.Ilias_PersonalWealth" : main ? "BaseGame.PersonalWealth" : "RiziaDLC.Resources_Authority");
+    const rizia::Field* e = d.find(lens ? "MediaStory.Ilias_Stress" : "RiziaDLC.Resources_Energy");
     if (main) for (const auto& field : d.fields) if (!field.is_bool && &field != b && &field != a) { e = &field; break; }
     check(b && a && e, "Fixture resource fields found");
     check(!b->is_bool && !a->is_bool && !e->is_bool, "Fixture resource fields are numeric");
@@ -242,6 +288,7 @@ int main(int argc, char** argv) {
     try {
         basics();
         storyIsolation();
+        neutralLensIsolation();
         escapingAndComments();
         malformed();
         if (argc > 1) fixtureSave(argv[1]);

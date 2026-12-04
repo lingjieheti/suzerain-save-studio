@@ -4,12 +4,13 @@
 201 RCDATA "THIRD-PARTY-NOTICES.txt"
 202 RCDATA "../tests/demo_main.json"
 203 RCDATA "../tests/demo_rizia.json"
+208 RCDATA "../tests/demo_neutral_lens.json"
 204 BITMAP "sponsor/wechat.bmp"
 206 BITMAP "sponsor/paypal.bmp"
 207 BITMAP "sponsor/usdt-trc20.bmp"
 1 VERSIONINFO
-FILEVERSION 0,24,4,0
-PRODUCTVERSION 0,24,4,0
+FILEVERSION 0,25,0,0
+PRODUCTVERSION 0,25,0,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS VS_FF_PRERELEASE
 FILEOS VOS_NT_WINDOWS32
@@ -20,12 +21,12 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "Suzerain Save Studio contributors"
-      VALUE "FileDescription", "Suzerain Save Studio - Sordland and Rizia Save Editor"
-      VALUE "FileVersion", "0.24.4"
+      VALUE "FileDescription", "Suzerain Save Studio - Sordland, Rizia and The Neutral Lens Save Editor"
+      VALUE "FileVersion", "0.25.0"
       VALUE "InternalName", "SuzerainSaveStudio"
       VALUE "OriginalFilename", "SuzerainSaveStudio.exe"
       VALUE "ProductName", "Suzerain Save Studio"
-      VALUE "ProductVersion", "0.24.4"
+      VALUE "ProductVersion", "0.25.0"
       VALUE "Comments", "Independent fan tool. Not affiliated with Torpor Games."
     END
   END

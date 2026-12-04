@@ -99,7 +99,7 @@ public:
         for (const auto& entry : values) {
             const Field* original = document_.find(entry.first);
             // validateChanges() has already checked membership and type.
-            if (!original) detail::fail("Unknown or non-editable Rizia field");
+            if (!original) detail::fail("Unknown or non-editable field");
             if (entry.second == original->value) next.erase(entry.first);
             else next[entry.first] = entry.second;
         }
@@ -166,11 +166,10 @@ inline std::string trim(const std::string& text) {
 // Actual game keys use ASCII letters, digits, underscores and periods.
 // The whitelist also prevents line, comment and assignment injection.
 inline bool validKey(const std::string& key, const std::string& story) {
-    const auto prefix = fieldPrefix(story);
-    const auto prefixSize = prefix.size();
-    if (prefix.empty() || key.size() <= prefixSize || key.compare(0, prefixSize, prefix) != 0 ||
-        !detail::idStart(key[prefixSize])) return false;
-    for (std::size_t i = prefixSize + 1; i < key.size(); ++i)
+    if (!keyBelongsToStory(key, story)) return false;
+    const auto suffix = key.find('.') + 1;
+    if (!detail::idStart(key[suffix])) return false;
+    for (std::size_t i = suffix + 1; i < key.size(); ++i)
         if (!detail::idPart(key[i]) && key[i] != '.') return false;
     return true;
 }

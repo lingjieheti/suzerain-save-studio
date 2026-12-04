@@ -18,7 +18,7 @@ class PackagingTests(unittest.TestCase):
         self.root = Path(temp.name)
         self.output = self.root / "dist"
         for name in ("src/app.rc", "build/SuzerainSaveStudio.exe", "docs/QUICKSTART.md",
-                     "live/README.zh-CN.md", "LICENSE", "src/THIRD-PARTY-NOTICES.txt"):
+                     "live/README.zh-CN.md", "tools/prepare_unity_cache.ps1", "LICENSE", "src/THIRD-PARTY-NOTICES.txt"):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(repo / name, target)
@@ -35,6 +35,8 @@ class PackagingTests(unittest.TestCase):
             offline_guide = bundle.read("使用说明.md").decode("utf-8")
             target = re.search(r"\[实时面板说明\]\(([^)]+)\)", offline_guide).group(1)
             self.assertEqual(bundle.read(target), (self.root / "live/README.zh-CN.md").read_bytes())
+            self.assertEqual(bundle.read("prepare_unity_cache.ps1"),
+                             (self.root / "tools/prepare_unity_cache.ps1").read_bytes())
         sums, = self.output.glob("*-SHA256SUMS.txt")
         self.assertEqual(sums.read_text("ascii").split(), [hashlib.sha256(archive.read_bytes()).hexdigest(), archive.name])
 

@@ -7,7 +7,7 @@
 int main() {
     try {
         std::set<std::wstring> labels;
-        for (const auto* rows : {&baseDefs, &riziaDefs})
+        for (const auto* rows : {&baseDefs, &riziaDefs, &neutralLensDefs})
             for (const auto& row : *rows) labels.insert(row.label);
         const auto& table = field_labels_west::catalog();
         if (table.size() != labels.size()) throw std::runtime_error("Stale or missing label entries");

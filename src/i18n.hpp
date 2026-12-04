@@ -31,6 +31,7 @@ inline const std::map<std::wstring,Entry>& dictionary(){
     static const auto rows=[](){std::map<std::wstring,Entry> out;
         const wchar_t* data[]={
 // Chinese, English, Japanese, Korean, German, French, Spanish, Brazilian Portuguese, Russian, Turkish.
+L"此字段需要整数。|Enter a whole number for this field|この項目には整数を入力してください。|이 항목에는 정수를 입력하세요.|Gib für dieses Feld eine ganze Zahl ein.|Saisissez un nombre entier pour ce champ.|Introduce un número entero en este campo.|Digite um número inteiro neste campo.|Введите целое число в это поле.|Bu alana bir tam sayı girin.",
 L"请输入非负整数。|Enter a nonnegative integer.|0 以上の整数を入力してください。|0 이상의 정수를 입력하세요.|Gib eine ganze Zahl ab 0 ein.|Saisissez un entier supérieur ou égal à zéro.|Introduce un número entero mayor o igual que cero.|Digite um número inteiro maior ou igual a zero.|Введите целое число не меньше нуля.|Sıfır veya pozitif bir tam sayı girin.",
 L"修改方案没有处理完成。|Patch operation failed.|変更プランを処理できませんでした。|수정안을 처리하지 못했습니다.|Der Änderungsplan konnte nicht verarbeitet werden.|Impossible de traiter le fichier de modifications.|No se pudo procesar el archivo de cambios.|Não foi possível processar o arquivo de alterações.|Не удалось обработать файл изменений.|Değişiklik dosyası işlenemedi.",
 L"当前存档中找不到这个可编辑字段。|Unknown, foreign-story or non-editable field|このセーブに該当する編集可能な項目がありません。|현재 세이브에 해당하는 편집 가능 필드가 없습니다.|Dieses Feld ist in diesem Spielstand nicht als bearbeitbares Feld vorhanden.|Ce champ est absent de cette sauvegarde ou ne peut pas être modifié.|Este campo no existe en esta partida o no se puede editar.|Este campo não existe neste arquivo salvo ou não pode ser editado.|В этом сохранении нет такого поля, доступного для редактирования.|Bu kayıtta bu adla düzenlenebilen bir alan yok.",
@@ -44,6 +45,12 @@ L"实时模式|Live mode|リアルタイム|실시간 모드|Live-Modus|Mode en 
 L"选择存档|Select save|セーブ選択|저장 선택|Spielstand wählen|Choisir une sauvegarde|Elegir partida|Escolher jogo salvo|Выбрать сохранение|Kayıt seç",
 L"内置练习示例|Practice saves|練習用サンプル|연습용 예제|Übungsbeispiele|Exemples intégrés|Ejemplos de práctica|Exemplos de prática|Учебные примеры|Alıştırma örnekleri",
 L"可体验编辑功能，无法在游戏中载入。|Try editing a sample. Samples cannot be loaded in the game.|編集を試せます。ゲームでは読み込めません。|편집을 연습할 수 있습니다. 게임에서는 불러올 수 없습니다.|Zum Ausprobieren. Im Spiel nicht ladbar.|Pour tester l’éditeur. Inutilisables dans le jeu.|Para probar el editor. No se cargan en el juego.|Teste o editor. Os exemplos não abrem no jogo.|Для знакомства с редактором. В игре не загружаются.|Düzenleyiciyi deneyin. Örnekler oyunda açılamaz.",
+L"资金与压力|Money & stress|資金とストレス|자금과 스트레스|Finanzen und Stress|Finances et stress|Dinero y estrés|Finanças e estresse|Деньги и стресс|Para ve stres",
+L"收视与节目|Ratings & broadcasts|視聴率と番組|시청률과 방송|Quoten und Sendungen|Audiences et émissions|Audiencia y programas|Audiência e programas|Рейтинги и эфиры|Reyting ve yayınlar",
+L"人物关系|Relationships|人間関係|인간관계|Beziehungen|Relations|Relaciones|Relações|Отношения|İlişkiler",
+L"编辑风格|Editorial style|編集方針|편집 방침|Redaktionsstil|Ligne éditoriale|Línea editorial|Linha editorial|Редакционный стиль|Yayın çizgisi",
+L"预算升至上限|Max TV budget|番組予算を最大に|방송 예산 최대|TV-Budget maximieren|Budget TV maximal|Presupuesto TV máx.|Orçamento de TV máx.|Макс. бюджет ТВ|Azami TV bütçesi",
+L"压力降至下限|Min stress|ストレスを最小に|스트레스 최소|Stress minimieren|Stress minimal|Estrés mínimo|Estresse mínimo|Мин. стресс|Asgari stres",
 L"索德兰示例|Sordland demo|ソードランドの例|소르들란트 예제|Sordland-Demo|Démo Sordland|Demo de Sordland|Demo de Sordland|Пример Сордланда|Sordland örneği",
 L"里奇亚示例|Rizia demo|リジアの例|리지아 예제|Rizia-Demo|Démo Rizia|Demo de Rizia|Demo de Rizia|Пример Ризии|Rizia örneği",
 L"示例只能另存为新文件。|Choose a new filename to save a practice copy.|サンプルは新しいファイル名で保存してください。|예제는 새 파일 이름으로 저장하세요.|Das Beispiel unter einem neuen Dateinamen speichern.|Enregistrez l’exemple sous un nouveau nom.|Guarde el ejemplo con un nombre nuevo.|Salve o exemplo com um novo nome.|Сохраните пример под новым именем.|Örneği yeni bir dosya adıyla kaydedin.",

@@ -195,50 +195,24 @@ namespace UnityEngine.InputSystem.UI
         }
     }
 }
-namespace PixelCrushers.DialogueSystem
-{
-    public class Response : NativeBinding { public bool enabled = true; public DialogueEntry destinationEntry; }
-    public class DialogueEntry : NativeBinding { public string userScript; public int conversationID; }
-    public class Conversation : NativeBinding { public string Title; }
-    public class DialogueDatabase
-    {
-        public Dictionary<int, Conversation> Conversations = new();
-        public Conversation GetConversation(int id) => Conversations.GetValueOrDefault(id);
-    }
-    public static class DialogueManager { public static DialogueDatabase masterDatabase = new(); }
-    public class StandardUIResponseButton : Component
-    {
-        public bool isVisible = true, isClickable = true;
-        public Button button = new();
-        public Response response;
-    }
-    public class UnityUIResponseButton : Component
-    {
-        public bool visible = true, clickable = true;
-        public Button button = new();
-        public Response response;
-    }
-}
 namespace SuzerainSaveStudio.Live
 {
-    using PixelCrushers.DialogueSystem;
-    // ChoicePath has its own traversal tests. Count calls here to verify invalidation.
     internal static class ChoicePath
     {
         internal static int Calls;
-        internal static bool ReadPrologue;
-        internal static string Preview(Response response, bool chinese, bool readingPrologue = false)
+        internal static IntPtr CurrentMenu = new IntPtr(1);
+        internal static readonly Dictionary<string, string> Scripts = new();
+        internal static string Preview(string nodeId, bool chinese)
         {
             Calls++;
-            ReadPrologue = readingPrologue;
-            return ChoiceEffects.Preview(response?.destinationEntry?.userScript, chinese);
+            return ChoiceEffects.Preview(nodeId == null ? null : Scripts.GetValueOrDefault(nodeId), chinese, true);
         }
     }
 }
 public class TemplateConversationResponse : Component
 {
     public Button responseButton = new();
-    public PixelCrushers.DialogueSystem.Response response;
+    public string id;
 }
 public class InstructionData : NativeBinding { public string Instruction; }
 public class TemplateDecisionOptionButton : Component { public InstructionData currentDecisionOption; }
@@ -258,9 +232,4 @@ public class BillPanel : Component
     public BillData currentBillData;
     public void SignBill() => throw new InvalidOperationException("A preview must never sign a bill.");
     public void VetoBill() => throw new InvalidOperationException("A preview must never veto a bill.");
-}
-public class PrologueEpiloguePanel : Component
-{
-    public enum PrologueEpilogueState { Prologue, Epilogue }
-    public PrologueEpilogueState State;
 }

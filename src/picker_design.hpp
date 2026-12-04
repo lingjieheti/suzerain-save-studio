@@ -37,7 +37,7 @@ inline void symbol(const State& s,HDC dc,int id,int x,int y,COLORREF color){
         case DEMO_RIZIA: icon=Symbol::Crown; break;
         case LIVE_MODE: icon=Symbol::Pulse; break;
         case IDOK: icon=Symbol::Arrow; break;
-        case LIST: icon=Symbol::Document; break;
+        case DEMO_NEUTRAL: case LIST: icon=Symbol::Document; break;
         default: icon=Symbol::Archive; break;
     }
     icons::draw(dc,icon,x,y,s.scale(18),color);
@@ -187,7 +187,7 @@ inline void drawLiveEntry(const State& s,HDC dc,RECT box,const std::wstring& tit
 inline void drawButton(State& s,const DRAWITEMSTRUCT& d){
     const int id=d.CtlID;
     const bool primary=id==IDOK,live=id==LIVE_MODE;
-    const bool demo=id==DEMO_MAIN||id==DEMO_RIZIA;
+    const bool demo=id==DEMO_MAIN||id==DEMO_RIZIA||id==DEMO_NEUTRAL;
     const bool disabled=(d.itemState&ODS_DISABLED)!=0,pressed=(d.itemState&ODS_SELECTED)!=0;
     const bool hover=GetPropW(d.hwndItem,L"RiziaHover")!=nullptr;
     const bool focus=(d.itemState&ODS_FOCUS)!=0;
@@ -386,7 +386,7 @@ inline LRESULT drawRow(State& s,NMLVCUSTOMDRAW& d){
             const int midY=(cell.top+cell.bottom)/2;
             if(iconInset){
                 const auto& story=s.result.saves[s.rows[row]].story;
-                const int icon=story=="StoryPack_Main"?DEMO_MAIN:story=="StoryPack_Rizia"?DEMO_RIZIA:LIST;
+                const int icon=story=="StoryPack_Main"?DEMO_MAIN:story=="StoryPack_Rizia"?DEMO_RIZIA:story==rizia::kNeutralLensStory?DEMO_NEUTRAL:LIST;
                 const auto ink=campaignInk(icon);
                 const auto tint=selected?Theme::accent:glass::mix(Theme::panel,ink,.11);
                 RECT badge{cell.left,midY-s.scale(14),cell.left+s.scale(28),midY+s.scale(14)};

@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
-using PixelCrushers.DialogueSystem;
+
 using SuzerainSaveStudio.Live;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -58,10 +58,9 @@ internal static class Program
     private static void LoadCampaign(string story)
     {
         Managers.Instance = new Managers { GameFlowManager = new GameFlowManager() };
-        Managers.Instance.GameFlowManager.currentGameFlowData.StoryPack = story;
         PersistenceManager.Instance = new PersistenceManager
         {
-            activeSaveFile = new SaveFile { saveData = new SaveData { currentStoryPack = story } }
+            Story = story, activeSaveFile = new SaveFile { saveData = new SaveData { currentStoryPack = story } }
         };
         SceneManager.Handle = 1;
         SceneManager.Loaded = true;
@@ -104,8 +103,8 @@ internal static class Program
     private static void DraftAndKeyboard()
     {
         LoadCampaign("StoryPack_Main");
-        DialogueLua.Put(Budget, 22);
-        DialogueLua.Put("BaseGame.PersonalWealth", 2);
+        VeinsRuntimeManager.Put(Budget, 22);
+        VeinsRuntimeManager.Put("BaseGame.PersonalWealth", 2);
         Panel.Awake();
         Frame(EventType.KeyDown, KeyCode.F8, control: true);
         Frame(EventType.KeyUp, KeyCode.F8);
@@ -117,28 +116,28 @@ internal static class Program
         foreach (var (button, expected) in new[] { ("+5", "27"), ("-1", "26"), ("-5", "21"), ("+1", "22") })
         {
             Click(button);
-            Check(GUI.DisplayedDraft == expected && DialogueLua.Writes.Count == 0, button + " affects only the draft");
+            Check(GUI.DisplayedDraft == expected && VeinsRuntimeManager.Writes.Count == 0, button + " affects only the draft");
         }
         // Clicking +1 leaves it focused. Tab advances to +5, Preview, and then Confirm.
         Key(KeyCode.Tab);
         Key(KeyCode.Return);
         Check(GUI.DisplayedDraft == "27", "Activate the focused step with Enter");
-        DialogueLua.Put(SordlandOpinion, -2.5);
+        VeinsRuntimeManager.Put(SordlandOpinion, -2.5);
         Poll();
         Check(GUI.Labels.Contains("Public opinion score  -2.5") && GUI.DisplayedDraft == "27",
             "Polling the Sordland score preserves the resource draft and its keyboard focus");
         Key(KeyCode.Tab);
         Key(KeyCode.Return);
-        Check(GUI.Labels.Contains("22   →   27") && DialogueLua.Writes.Count == 0, "Keyboard preview shows both values");
-        DialogueLua.Put(SordlandOpinion, 0);
+        Check(GUI.Labels.Contains("22   →   27") && VeinsRuntimeManager.Writes.Count == 0, "Keyboard preview shows both values");
+        VeinsRuntimeManager.Put(SordlandOpinion, 0);
         Poll();
         Check(GUI.Labels.Contains("Public opinion score  0") && GUI.Labels.Contains("22   →   27"),
             "Zero is visible and score changes leave a pending confirmation intact");
         Key(KeyCode.Tab);
         Key(KeyCode.Return);
-        Check(DialogueLua.Writes.SequenceEqual(new[] { Budget }) && LiveGame.Read().Find(Budget).Value == 27 &&
+        Check(VeinsRuntimeManager.Writes.SequenceEqual(new[] { Budget }) && LiveGame.Read().Find(Budget).Value == 27 &&
             GUI.Labels.Any(label => label.Contains("Verified in game")), "Confirmation writes once and rereads the value");
-        DialogueLua.Variables.Remove(SordlandOpinion);
+        VeinsRuntimeManager.Variables.Remove(SordlandOpinion);
         Poll();
         Check(!GUI.Labels.Any(label => label.Contains("opinion score")) && GUI.DisplayedDraft == "27",
             "A score that disappears leaves no stale label and keeps resources available");
@@ -148,11 +147,11 @@ internal static class Program
     {
         using var key = root.OpenSubKey(@"Software\SuzerainSaveStudio", true);
         Check(!PanelPreferences.ReadChoiceHints() && key.GetValue("ChoiceHints") == null, "Hints start off");
-        int writes = DialogueLua.Writes.Count;
+        int writes = VeinsRuntimeManager.Writes.Count;
         var draft = GUI.DisplayedDraft;
         Click("Off");
         Check(PanelPreferences.ReadChoiceHints() && GUI.Buttons.ContainsKey("On") &&
-            GUI.DisplayedDraft == draft && DialogueLua.Writes.Count == writes, "Toggling hints preserves game and draft");
+            GUI.DisplayedDraft == draft && VeinsRuntimeManager.Writes.Count == writes, "Toggling hints preserves game and draft");
         Click("Close");
         Frame(EventType.Repaint);
         Check(ChoiceHover.LastEnabled, "Closing the panel enables the Ctrl preview shortcut");
@@ -182,34 +181,34 @@ internal static class Program
     private static void StaleAndInvalidDrafts()
     {
         Click("+1");
-        DialogueLua.Put(Budget, 29);
+        VeinsRuntimeManager.Put(Budget, 29);
         Poll();
         Check(GUI.DisplayedDraft == "29" && GUI.Labels.Any(text => text.Contains("Adjust again")),
             "A game change replaces a stale relative draft");
 
         Click("+5");
         Click("Preview change");
-        DialogueLua.Put(Budget, 31);
+        VeinsRuntimeManager.Put(Budget, 31);
         Click("Confirm write to game");
-        Check(GUI.DisplayedDraft == "31" && DialogueLua.Writes.Count == 1, "Confirm rejects changes between polls");
+        Check(GUI.DisplayedDraft == "31" && VeinsRuntimeManager.Writes.Count == 1, "Confirm rejects changes between polls");
 
         foreach (var (draft, step) in new[] { ("2147483647", "+1"), ("-2147483648", "-1"), ("-", "+5") })
         {
             GUI.TypedText = draft;
             Frame(EventType.Repaint);
             Click(step);
-            Check(GUI.DisplayedDraft == draft && DialogueLua.Writes.Count == 1, "Invalid step preserves the draft");
+            Check(GUI.DisplayedDraft == draft && VeinsRuntimeManager.Writes.Count == 1, "Invalid step preserves the draft");
         }
-        DialogueLua.Put(SordlandOpinion, 1.5);
+        VeinsRuntimeManager.Put(SordlandOpinion, 1.5);
         Poll();
         Check(GUI.Labels.Contains("Public opinion score  1.5") && GUI.DisplayedDraft == "-",
             "Refreshing a score preserves a partly typed resource value");
         LoadCampaign("StoryPack_Rizia");
-        DialogueLua.Put(RiziaOpinion, 4.25);
+        VeinsRuntimeManager.Put(RiziaOpinion, 4.25);
         foreach (string resource in new[] { "Budget", "Authority", "Energy" })
         {
-            DialogueLua.Put("RiziaDLC.Resources_" + resource, 10);
-            DialogueLua.Put("RiziaDLC.Rizia_HUDStat_" + resource + "_Max", 15);
+            VeinsRuntimeManager.Put("RiziaDLC.Resources_" + resource, 10);
+            VeinsRuntimeManager.Put("RiziaDLC.Rizia_HUDStat_" + resource + "_Max", 15);
         }
         Poll();
         Click("+5");
@@ -217,7 +216,7 @@ internal static class Program
         Check(GUI.DisplayedDraft == "15" && GUI.Labels.Any(text => text.Contains("outside")),
             "A step cannot exceed the Rizia resource cap");
         Click("Preview change");
-        DialogueLua.Put(RiziaCap, 12);
+        VeinsRuntimeManager.Put(RiziaCap, 12);
         Poll();
         Check(GUI.DisplayedDraft == "10" && !GUI.Buttons.ContainsKey("Confirm write to game") &&
             LiveGame.Read().Find(RiziaBudget).Value == 10, "A cap change invalidates the pending confirmation");
@@ -341,8 +340,8 @@ internal static class Program
     private static void CompactType()
     {
         LoadCampaign("StoryPack_Main");
-        DialogueLua.Put(Budget, int.MinValue);
-        DialogueLua.Put(SordlandOpinion, -double.MaxValue);
+        VeinsRuntimeManager.Put(Budget, int.MinValue);
+        VeinsRuntimeManager.Put(SordlandOpinion, -double.MaxValue);
         Poll();
         Click("English");
         Screen.width = 334;
@@ -386,6 +385,27 @@ internal static class Program
         }
     }
 
+    private static void NeutralLensPanel()
+    {
+        LoadCampaign(LiveGame.NeutralLens);
+        foreach (var (key, value, cap) in new[] { (LiveGame.TvBudget, 4, 15), (LiveGame.Wealth, 2, 12), (LiveGame.Stress, 11, 36) })
+        {
+            VeinsRuntimeManager.Put(key, value);
+            VeinsRuntimeManager.Put(key + "_Min", 0);
+            VeinsRuntimeManager.Put(key + "_Max", cap);
+        }
+        Poll();
+        if (!GUI.Buttons.ContainsKey("简体中文")) Click("English");
+        Check(GUI.Labels.Any(s => s.StartsWith("The Neutral Lens")) && GUI.Labels.Contains("TV budget") &&
+            GUI.Labels.Contains("Stress") && GUI.Labels.Contains("Range 0 – 15") &&
+            !GUI.Labels.Any(s => s.Contains("Public opinion")), "The DLC panel shows its own campaign, fields and bounds");
+        Click("+1");
+        Click("Preview change");
+        Click("Confirm write to game");
+        Check(VeinsRuntimeManager.Writes.Last() == LiveGame.TvBudget && LiveGame.Read().Find(LiveGame.TvBudget).Value == 5,
+            "The DLC panel commits the previewed budget to the selected slot");
+    }
+
     [DllImport("advapi32.dll")]
     private static extern int RegOverridePredefKey(IntPtr predefined, IntPtr replacement);
 
@@ -411,6 +431,7 @@ internal static class Program
                 Click("简体中文");
                 Layouts(true);
                 CompactType();
+                NeutralLensPanel();
                 MenuLabels();
             }
             finally

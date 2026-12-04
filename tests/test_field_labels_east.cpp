@@ -9,6 +9,7 @@ int main() {
         std::set<std::wstring> labels;
         for (const auto& field : baseDefs) labels.insert(field.label);
         for (const auto& field : riziaDefs) labels.insert(field.label);
+        for (const auto& field : neutralLensDefs) labels.insert(field.label);
         size_t covered = 0, checks = 0;
         for (const auto& source : labels) {
             for (int language : {3, 4, 9, 10}) {
