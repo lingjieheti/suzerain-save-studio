@@ -8,6 +8,23 @@ inline std::wstring fieldEast(const std::wstring& source, int language) {
     if (column < 0) return source;
     struct Row { const wchar_t* source; const wchar_t* text[4]; };
     static const Row rows[] = {
+        {L"TV budget", {L"番組予算", L"방송 예산", L"Бюджет ТВ", L"TV bütçesi"}},
+        {L"Stress", {L"ストレス", L"스트레스", L"Стресс", L"Stres"}},
+        {L"Father's remaining debt", {L"父の借金残高", L"아버지의 남은 빚", L"Остаток долга отца", L"Babanın kalan borcu"}},
+        {L"Audience rating", {L"番組の視聴率スコア", L"시청률 점수", L"Оценка аудитории", L"İzlenme puanı"}},
+        {L"Ratings band", {L"視聴率ランク", L"시청률 등급", L"Уровень рейтинга", L"Reyting seviyesi"}},
+        {L"Minimum audience target", {L"最低視聴率目標", L"최저 시청률 목표", L"Минимальная цель по аудитории", L"Asgari izlenme hedefi"}},
+        {L"Active correspondents", {L"活動中の特派員数", L"활동 중인 특파원 수", L"Действующие корреспонденты", L"Aktif muhabirler"}},
+        {L"Factual accuracy", {L"事実の正確さ", L"사실의 정확성", L"Точность фактов", L"Bilgi doğruluğu"}},
+        {L"Holding power to account", {L"権力者への追及", L"권력자에 대한 추궁", L"Призыв власти к ответу", L"İktidarı sorgulama"}},
+        {L"Human interest", {L"人々の暮らしへの関心", L"사람들의 삶에 대한 관심", L"Внимание к судьбам людей", L"İnsan hikâyelerine ilgi"}},
+        {L"Sensationalism", {L"扇情性", L"선정성", L"Сенсационность", L"Sansasyonellik"}},
+        {L"Integrity", {L"信念を貫く姿勢", L"원칙을 지키는 태도", L"Принципиальность", L"İlkelere bağlılık"}},
+        {L"Humor", {L"ユーモア", L"유머", L"Чувство юмора", L"Mizah"}},
+        {L"Arvos relationship", {L"Arvosとの関係", L"Arvos와의 관계", L"Отношения с Арвосом", L"Arvos ile ilişki"}},
+        {L"Katia relationship", {L"Katiaとの関係", L"Katia와의 관계", L"Отношения с Катей", L"Katia ile ilişki"}},
+        {L"Maro relationship", {L"Maroとの関係", L"Maro와의 관계", L"Отношения с Маро", L"Maro ile ilişki"}},
+        {L"Renata relationship", {L"Renataとの関係", L"Renata와의 관계", L"Отношения с Ренатой", L"Renata ile ilişki"}},
         {L"Government budget", {L"政府予算", L"정부 예산", L"Государственный бюджет", L"Devlet bütçesi"}},
         {L"Personal wealth", {L"個人資産", L"개인 재산", L"Личное состояние", L"Kişisel servet"}},
         {L"Economy score", {L"経済スコア", L"경제 점수", L"Оценка экономики", L"Ekonomi puanı"}},

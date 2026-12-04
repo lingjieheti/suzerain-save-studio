@@ -1,5 +1,5 @@
 #pragma once
-// Read-only, bounded discovery of existing Rizia JSON saves. C++17.
+// Read-only, bounded discovery of existing Suzerain JSON saves. C++17.
 #include "save_core.hpp"
 #include <atomic>
 #include <cwctype>

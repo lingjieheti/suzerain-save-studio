@@ -28,6 +28,7 @@ def package(output: Path, *, root: Path = Path(__file__).resolve().parents[1]) -
         "SuzerainSaveStudio.Live.dll": "build/live/SuzerainSaveStudio.Live.dll",
         "使用说明.md": "docs/QUICKSTART.md",
         "实时面板.md": "live/README.zh-CN.md",
+        "prepare_unity_cache.ps1": "tools/prepare_unity_cache.ps1",
         "LICENSE.txt": "LICENSE",
         "THIRD-PARTY-NOTICES.txt": "src/THIRD-PARTY-NOTICES.txt",
     }

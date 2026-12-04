@@ -7,6 +7,23 @@ namespace field_labels_west {
 // Columns: German, French, Spanish, Brazilian Portuguese.
 inline const std::map<std::wstring, std::array<const wchar_t*, 4>>& catalog() {
     static const std::map<std::wstring, std::array<const wchar_t*, 4>> entries = {
+        {L"TV budget", {{L"TV-Budget", L"Budget TV", L"Presupuesto de televisión", L"Orçamento de TV"}}},
+        {L"Stress", {{L"Stress", L"Stress", L"Estrés", L"Estresse"}}},
+        {L"Father's remaining debt", {{L"Restschulden des Vaters", L"Dette restante du père", L"Deuda pendiente del padre", L"Dívida restante do pai"}}},
+        {L"Audience rating", {{L"Einschaltquote", L"Score d’audience", L"Puntuación de audiencia", L"Pontuação de audiência"}}},
+        {L"Ratings band", {{L"Quotenstufe", L"Niveau d’audience", L"Nivel de audiencia", L"Faixa de audiência"}}},
+        {L"Minimum audience target", {{L"Mindestquote", L"Objectif d’audience minimal", L"Objetivo mínimo de audiencia", L"Meta mínima de audiência"}}},
+        {L"Active correspondents", {{L"Aktive Korrespondenten", L"Correspondants en activité", L"Corresponsales en activo", L"Correspondentes em atividade"}}},
+        {L"Factual accuracy", {{L"Faktentreue", L"Exactitude des faits", L"Rigor factual", L"Precisão factual"}}},
+        {L"Holding power to account", {{L"Kritische Befragung der Mächtigen", L"Interpellation des puissants", L"Exigencia de cuentas al poder", L"Cobrança de quem está no poder"}}},
+        {L"Human interest", {{L"Menschliche Schicksale", L"Intérêt pour les récits humains", L"Interés humano", L"Interesse humano"}}},
+        {L"Sensationalism", {{L"Sensationsjournalismus", L"Sensationnalisme", L"Sensacionalismo", L"Sensacionalismo"}}},
+        {L"Integrity", {{L"Prinzipientreue", L"Intégrité", L"Integridad", L"Integridade"}}},
+        {L"Humor", {{L"Humor", L"Humour", L"Humor", L"Humor"}}},
+        {L"Arvos relationship", {{L"Beziehung zu Arvos", L"Relation avec Arvos", L"Relación con Arvos", L"Relação com Arvos"}}},
+        {L"Katia relationship", {{L"Beziehung zu Katia", L"Relation avec Katia", L"Relación con Katia", L"Relação com Katia"}}},
+        {L"Maro relationship", {{L"Beziehung zu Maro", L"Relation avec Maro", L"Relación con Maro", L"Relação com Maro"}}},
+        {L"Renata relationship", {{L"Beziehung zu Renata", L"Relation avec Renata", L"Relación con Renata", L"Relação com Renata"}}},
         {L"Government budget", {{L"Staatshaushalt", L"Budget de l'État", L"Presupuesto estatal", L"Orçamento do governo"}}},
         {L"Personal wealth", {{L"Privatvermögen", L"Fortune personnelle", L"Patrimonio personal", L"Patrimônio pessoal"}}},
         {L"Economy score", {{L"Wirtschaftswert", L"Score économique", L"Puntuación económica", L"Pontuação econômica"}}},

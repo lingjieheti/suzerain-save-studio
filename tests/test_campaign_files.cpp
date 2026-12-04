@@ -7,7 +7,7 @@
 
 int main(int argc, char** argv) {
     if (argc != 2) { std::cerr << "Usage: test_campaign_files <save-directory>\n"; return 2; }
-    std::size_t checks = 0, mainCount = 0, riziaCount = 0;
+    std::size_t checks = 0, mainCount = 0, riziaCount = 0, neutralLensCount = 0;
     auto check = [&](bool yes, const char* message) { ++checks; if (!yes) throw std::runtime_error(message); };
     try {
         const auto found = rizia::discovery::scan({std::filesystem::u8path(argv[1])});
@@ -19,10 +19,11 @@ int main(int argc, char** argv) {
             const std::string raw{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
             auto doc = rizia::Document::parse(raw);
             check(doc.story == save.story, "Discovery story differs from parser");
-            if (doc.story == "StoryPack_Main") ++mainCount; else ++riziaCount;
-            const auto prefix = rizia::fieldPrefix(doc.story);
+            if (doc.story == "StoryPack_Main") ++mainCount;
+            else if (doc.story == "StoryPack_Rizia") ++riziaCount;
+            else if (doc.story == rizia::kNeutralLensStory) ++neutralLensCount;
             check(!doc.fields.empty() && std::all_of(doc.fields.begin(), doc.fields.end(), [&](const auto& f) {
-                return f.key.rfind(prefix, 0) == 0;
+                return rizia::keyBelongsToStory(f.key,doc.story);
             }), "Foreign story field exposed");
             check(doc.render({}) == raw, "No-op changes original bytes");
             const auto& selected = doc.fields.front();
@@ -44,7 +45,7 @@ int main(int argc, char** argv) {
             check(imported.redo() && doc.render(imported.pending()) == expected, "Redo failed");
         }
         std::cout << "PASS: " << checks << " read-only campaign checks, Main=" << mainCount << ", Rizia=" << riziaCount
-                  << ", discovery candidates=" << found.candidates << ", errors=" << found.errors << '\n';
+                  << ", Neutral Lens=" << neutralLensCount << ", discovery candidates=" << found.candidates << ", errors=" << found.errors << '\n';
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "FAIL after " << checks << " checks: " << error.what() << '\n';

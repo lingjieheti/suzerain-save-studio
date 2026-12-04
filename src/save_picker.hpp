@@ -6,11 +6,11 @@
 
 // The picker owns its controls and fonts. Discovery never touches the editor or files.
 namespace save_picker {
-enum { LIST=410, FILTER, ADD_FOLDER, RESCAN, STATUS, PATH, CAMPAIGN_FILTER, BROWSE, DEMO_MAIN, DEMO_RIZIA, LIVE_MODE, APPEARANCE, CLEAR_SEARCH, SUPPORT, START_SCAN=WM_APP+44 };
+enum { LIST=410, FILTER, ADD_FOLDER, RESCAN, STATUS, PATH, CAMPAIGN_FILTER, BROWSE, DEMO_MAIN, DEMO_RIZIA, LIVE_MODE, APPEARANCE, CLEAR_SEARCH, SUPPORT, DEMO_NEUTRAL, START_SCAN=WM_APP+44 };
 inline std::vector<fs::path> extraRoots;
 struct State {
     HWND win{}, list{}, filter{}, clearSearch{}, campaign{}, status{}, path{}, add{}, refresh{}, open{}, cancelButton{}, heading{};
-    HWND browse{}, live{}, appearance{}, support{}, practiceTitle{}, practiceHint{}, mainDemo{}, riziaDemo{}, empty{};
+    HWND browse{}, live{}, appearance{}, support{}, practiceTitle{}, practiceHint{}, mainDemo{}, riziaDemo{}, lensDemo{}, empty{};
     UINT dpi=96;
     HFONT font{}, small{}, bold{}, subheading{}, emphasis{}, number{};
     HIMAGELIST rowHeight{};
@@ -140,10 +140,11 @@ inline void layout(State& s){
         s.practice=s.box(margin,y,practiceW,bodyBottom-y);
         s.move(s.practiceTitle,margin+pad,y+3,practiceW-pad*2,26);
         s.move(s.practiceHint,margin+pad,y+29,practiceW-pad*2,32);
-        const int itemWidth=(practiceW-pad*2-6)/2;
+        const int itemWidth=(practiceW-pad*2-12)/3;
         const int by=y+62, bh=compact?29:34;
         s.move(s.mainDemo,margin+pad,by,itemWidth,bh);
         s.move(s.riziaDemo,margin+pad+itemWidth+6,by,itemWidth,bh);
+        s.move(s.lensDemo,margin+pad+2*(itemWidth+6),by,itemWidth,bh);
         s.move(s.live,margin+practiceW+gap,y,liveWidth,bodyBottom-y);
     }else{
         const int x=margin+cardW+gap, step=compact?38:46;
@@ -151,11 +152,12 @@ inline void layout(State& s){
         const int practiceY=bodyY+liveHeight+(compact?9:15);
         const int buttonY=practiceY+(compact?76:89);
         s.move(s.live,x,bodyY,rail,liveHeight);
-        s.practice=s.box(x,practiceY,rail,buttonY-practiceY+2*step+9);
+        s.practice=s.box(x,practiceY,rail,buttonY-practiceY+3*step+9);
         s.move(s.practiceTitle,x+16,practiceY+9,rail-32,29);
         s.move(s.practiceHint,x+16,practiceY+40,rail-32,buttonY-practiceY-40);
         s.move(s.mainDemo,x+6,buttonY,rail-12,step);
         s.move(s.riziaDemo,x+6,buttonY+step,rail-12,step);
+        s.move(s.lensDemo,x+6,buttonY+2*step,rail-12,step);
     }
     const int footerButtons=s.footerY+(compact?6:12);
     HDC dc=GetDC(s.win);
@@ -195,7 +197,8 @@ inline void fill(State& s){
     const auto query=parseSaveQuery(textOf(s.filter));
     int at=-1;auto campaign=(int)SendMessageW(s.campaign,CB_GETCURSEL,0,0);
     for(size_t n=0;n<s.result.saves.size();++n){const auto& save=s.result.saves[n];
-        if((campaign==1&&save.story!="StoryPack_Main")||(campaign==2&&save.story!="StoryPack_Rizia"))continue;
+        if((campaign==1&&save.story!="StoryPack_Main")||(campaign==2&&save.story!="StoryPack_Rizia")||
+           (campaign==3&&save.story!=rizia::kNeutralLensStory))continue;
         auto name=save.path.filename().wstring();
         const auto* slot=saveSlot(name);
         if(!matchesSave(save,query,slot))continue;
@@ -299,7 +302,7 @@ inline INT_PTR CALLBACK proc(HWND w,UINT m,WPARAM wp,LPARAM lp){
             SetWindowSubclass(s.clearSearch,buttonProc,1,0);
             s.campaign=child(s,L"COMBOBOX",L"",WS_TABSTOP|CBS_DROPDOWNLIST|CBS_OWNERDRAWFIXED|CBS_HASSTRINGS|WS_VSCROLL,CAMPAIGN_FILTER);
             SetWindowSubclass(s.campaign,campaignFaceProc,1,(DWORD_PTR)&s);
-            for(const auto* name:{L"All campaigns",L"Sordland",L"Rizia"}){auto text=tr(name);SendMessageW(s.campaign,CB_ADDSTRING,0,(LPARAM)text.c_str());}SendMessageW(s.campaign,CB_SETCURSEL,0,0);
+            for(const auto* name:{L"All campaigns",L"Sordland",L"Rizia",L"The Neutral Lens"}){auto text=tr(name);SendMessageW(s.campaign,CB_ADDSTRING,0,(LPARAM)text.c_str());}SendMessageW(s.campaign,CB_SETCURSEL,0,0);
             s.add=child(s,L"BUTTON",L"添加文件夹",WS_TABSTOP|BS_OWNERDRAW,ADD_FOLDER);s.refresh=child(s,L"BUTTON",L"刷新",WS_TABSTOP|BS_OWNERDRAW,RESCAN);
             s.list=child(s,WC_LISTVIEWW,L"存档列表",WS_TABSTOP|LVS_REPORT|LVS_SINGLESEL|LVS_SHOWSELALWAYS|LVS_SHAREIMAGELISTS,LIST);
             configureSearchField(s.filter,s.list,L"文件名、战役、回合或时间");
@@ -312,13 +315,14 @@ inline INT_PTR CALLBACK proc(HWND w,UINT m,WPARAM wp,LPARAM lp){
             s.practiceHint=child(s,L"STATIC",L"可体验编辑功能，无法在游戏中载入。",SS_OWNERDRAW,0);
             s.mainDemo=child(s,L"BUTTON",L"索德兰示例",WS_TABSTOP|BS_OWNERDRAW,DEMO_MAIN);
             s.riziaDemo=child(s,L"BUTTON",L"里奇亚示例",WS_TABSTOP|BS_OWNERDRAW,DEMO_RIZIA);
+            s.lensDemo=child(s,L"BUTTON",L"The Neutral Lens",WS_TABSTOP|BS_OWNERDRAW,DEMO_NEUTRAL);
             s.browse=child(s,L"BUTTON",L"手动打开",WS_TABSTOP|BS_OWNERDRAW,BROWSE);
             s.appearance=child(s,L"BUTTON",L"",WS_TABSTOP|BS_OWNERDRAW,APPEARANCE);
             s.live=child(s,L"BUTTON",L"实时模式",WS_TABSTOP|BS_OWNERDRAW,LIVE_MODE);
             s.support=child(s,L"BUTTON",sponsor_text::get(sponsor_text::Key::Title),WS_TABSTOP|BS_OWNERDRAW,SUPPORT);
             s.open=child(s,L"BUTTON",L"打开所选",WS_TABSTOP|BS_OWNERDRAW,IDOK);s.cancelButton=child(s,L"BUTTON",L"取消",WS_TABSTOP|BS_OWNERDRAW,IDCANCEL);
             s.empty=child(s,L"STATIC",L"正在搜索…",SS_OWNERDRAW,0);
-            for(auto button:{s.add,s.refresh,s.mainDemo,s.riziaDemo,s.appearance,s.browse,s.live,s.support,s.open,s.cancelButton})SetWindowSubclass(button,buttonProc,1,0);
+            for(auto button:{s.add,s.refresh,s.mainDemo,s.riziaDemo,s.lensDemo,s.appearance,s.browse,s.live,s.support,s.open,s.cancelButton})SetWindowSubclass(button,buttonProc,1,0);
             applyPickerAppearance(s);RECT owner{},area{};GetWindowRect(g.win,&owner);MONITORINFO mi{};mi.cbSize=sizeof(mi);GetMonitorInfoW(MonitorFromWindow(g.win,MONITOR_DEFAULTTONEAREST),&mi);area=mi.rcWork;
             int width=std::min(s.scale(1010),(int)(area.right-area.left)),height=std::min(s.scale(624),(int)(area.bottom-area.top));
             int x=std::max((int)area.left,std::min((int)area.right-width,(int)(owner.left+owner.right-width)/2));int y=std::max((int)area.top,std::min((int)area.bottom-height,(int)(owner.top+owner.bottom-height)/2));
@@ -350,7 +354,7 @@ inline INT_PTR CALLBACK proc(HWND w,UINT m,WPARAM wp,LPARAM lp){
             start(s);return TRUE;
         case WM_TIMER:if(wp==1&&s.done.load(std::memory_order_acquire)){KillTimer(w,1);if(s.worker.joinable())s.worker.join();s.busy=false;for(auto h:{s.refresh,s.add})EnableWindow(h,TRUE);fill(s);}return TRUE;
         case WM_COMMAND:{int id=LOWORD(wp);if(id==IDCANCEL){s.stop();EndDialog(w,IDCANCEL);return TRUE;}if(id==IDOK){accept(s);return TRUE;}
-            if(id==DEMO_MAIN||id==DEMO_RIZIA){s.chosenDemo=id==DEMO_MAIN?demo::sordland:demo::rizia;s.stop();EndDialog(w,IDOK);return TRUE;}
+            if(id==DEMO_MAIN||id==DEMO_RIZIA||id==DEMO_NEUTRAL){s.chosenDemo=id==DEMO_MAIN?demo::sordland:id==DEMO_RIZIA?demo::rizia:demo::neutralLens;s.stop();EndDialog(w,IDOK);return TRUE;}
             if(id==BROWSE){auto picked=pickFile(false,0,w);if(!picked.empty()){s.choice=picked;s.stop();EndDialog(w,IDOK);}return TRUE;}
             if(id==LIVE_MODE){live_setup::show(w);return TRUE;}
             if(id==SUPPORT && HIWORD(wp)==BN_CLICKED){sponsor::show(w);return TRUE;}

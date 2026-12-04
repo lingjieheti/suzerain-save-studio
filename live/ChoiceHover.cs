@@ -1,6 +1,5 @@
 using System;
 using Il2CppInterop.Runtime;
-using PixelCrushers.DialogueSystem;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Events;
@@ -13,28 +12,27 @@ namespace SuzerainSaveStudio.Live;
 
 internal sealed class ChoiceHover
 {
-    private enum Kind { Dialogue, ReadingPrologue, DetachedDialogue, Decision, Form, Carousel, Decree, SignBill, VetoBill }
+    private enum Kind { Dialogue, Decision, Form, Carousel, Decree, SignBill, VetoBill }
 
     private readonly struct Choice
     {
         public readonly Kind Kind;
         public readonly Component Owner;
-        public readonly IntPtr Binding, Entry;
-        public readonly Response Response;
+        public readonly IntPtr Binding;
+        public readonly string NodeId;
         public readonly string Script;
 
-        public Choice(Kind kind, Component owner, IntPtr binding, string script, Response response = null)
+        public Choice(Kind kind, Component owner, IntPtr binding, string script, string nodeId = null)
         {
             Kind = kind;
             Owner = owner;
             Binding = binding;
-            Response = response;
-            Entry = response?.destinationEntry?.Pointer ?? IntPtr.Zero;
+            NodeId = nodeId;
             Script = script;
         }
 
         public bool Matches(Choice? other) => other is Choice current && Owner == current.Owner &&
-            Kind == current.Kind && Binding == current.Binding && Entry == current.Entry && Script == current.Script;
+            Kind == current.Kind && Binding == current.Binding && NodeId == current.NodeId && Script == current.Script;
     }
 
     private EventSystem legacySystem;
@@ -239,30 +237,14 @@ internal sealed class ChoiceHover
     private static T Owner<T>(GameObject hit) where T : Component =>
         hit.GetComponentInParent(Il2CppType.Of<T>())?.Cast<T>();
 
-    private static Choice? FromResponse(GameObject hit, Response response, Button button)
-    {
-        if (button == null || !button.IsInteractable() || response?.enabled == false) return null;
-        var reader = Owner<PrologueEpiloguePanel>(hit);
-        if (reader == null) return new Choice(Kind.DetachedDialogue, button, response?.Pointer ?? IntPtr.Zero, null, response);
-        var kind = reader.State == PrologueEpiloguePanel.PrologueEpilogueState.Prologue
-            ? Kind.ReadingPrologue : Kind.Dialogue;
-        return new Choice(kind, button, response?.Pointer ?? IntPtr.Zero, null, response);
-    }
-
     private static Choice? BoundChoice(GameObject hit)
     {
         // Only the topmost hit and its ancestors count. A modal may obscure another choice.
         var dialogue = Owner<TemplateConversationResponse>(hit);
         if (dialogue != null)
-            return FromResponse(hit, dialogue.response, dialogue.responseButton);
-
-        var standard = Owner<StandardUIResponseButton>(hit);
-        if (standard != null)
-            return standard.isVisible && standard.isClickable ? FromResponse(hit, standard.response, standard.button) : null;
-
-        var classic = Owner<UnityUIResponseButton>(hit);
-        if (classic != null)
-            return classic.visible && classic.clickable ? FromResponse(hit, classic.response, classic.button) : null;
+            return dialogue.responseButton != null && dialogue.responseButton.IsInteractable()
+                ? new Choice(Kind.Dialogue, dialogue, ChoicePath.CurrentMenu, null, dialogue.id)
+                : null;
 
         var control = Owner<Selectable>(hit);
         if (control != null && !control.IsInteractable()) return null;
@@ -320,17 +302,8 @@ internal sealed class ChoiceHover
 
     private void Read(Choice choice, bool chinese)
     {
-        var entry = choice.Response?.destinationEntry;
-        bool readingPrologue = choice.Kind == Kind.ReadingPrologue;
-        if (choice.Kind == Kind.DetachedDialogue && entry != null)
-        {
-            // A response canvas can live outside its reader panel. Resolve the bound entry's
-            // conversation from game data, using the exact titles of the two campaign prologues.
-            var conversationTitle = DialogueManager.masterDatabase?.GetConversation(entry.conversationID)?.Title;
-            readingPrologue = conversationTitle is "Sordland/Prologue" or "Rizia/Prologue";
-        }
-        string summary = choice.Kind is Kind.Dialogue or Kind.DetachedDialogue or Kind.ReadingPrologue
-            ? ChoicePath.Preview(choice.Response, chinese, readingPrologue)
+        string summary = choice.Kind == Kind.Dialogue
+            ? ChoicePath.Preview(choice.NodeId, chinese)
             : ChoiceEffects.Preview(choice.Script, chinese, true);
         string title = choice.Kind switch
         {

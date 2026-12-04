@@ -12,12 +12,12 @@ constexpr wchar_t settings[] = L"Software\\SuzerainSaveStudio\\Favorites";
 inline const wchar_t* valueName(const std::string& story) {
     if (story == "StoryPack_Main") return L"Sordland";
     if (story == "StoryPack_Rizia") return L"Rizia";
+    if (story == rizia::kNeutralLensStory) return L"The Neutral Lens";
     return nullptr;
 }
 
 inline bool validKey(const std::string& story, const std::string& key) {
-    const auto prefix = rizia::fieldPrefix(story);
-    return !prefix.empty() && key.size() > prefix.size() && key.compare(0, prefix.size(), prefix) == 0;
+    return rizia::keyBelongsToStory(key, story);
 }
 
 // Store each raw, case-sensitive key as byte length + ':' + bytes. Game fields

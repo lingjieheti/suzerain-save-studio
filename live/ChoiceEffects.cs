@@ -19,6 +19,17 @@ namespace SuzerainSaveStudio.Live
         private static readonly Dictionary<string, (string en, string zh)> Numbers = new(StringComparer.Ordinal)
         {
             ["BaseGame.GovernmentBudget"] = ("Government budget", "政府预算"),
+            ["MediaStory.TV_Budget"] = ("TV budget", "电视台预算"),
+            ["MediaStory.Ilias_PersonalWealth"] = ("Personal wealth", "个人财富"),
+            ["MediaStory.Ilias_Stress"] = ("Stress", "压力"),
+            ["MediaStory.TV_Rating"] = ("TV rating", "收视率"),
+            ["MediaStory.Ilias_Integrity"] = ("Integrity", "坚持原则"),
+            ["MediaStory.Ilias_Truth"] = ("Factual accuracy", "事实准确性"),
+            ["MediaStory.Ilias_Humanism"] = ("Human interest", "人文关怀"),
+            ["MediaStory.Arvos_Relations"] = ("Arvos relationship", "与阿尔沃斯的关系"),
+            ["MediaStory.Katia_Relations"] = ("Katia relationship", "与卡蒂娅的关系"),
+            ["MediaStory.Maro_Relations"] = ("Maro relationship", "与马罗的关系"),
+            ["MediaStory.Renata_Relations"] = ("Renata relationship", "与雷娜塔的关系"),
             ["BaseGame.PersonalWealth"] = ("Personal wealth", "私人资产"),
             ["BaseGame.Economy"] = ("Economy score", "经济分值"),
             ["BaseGame.Economy_Indicator"] = ("Economy indicator", "经济指标"),

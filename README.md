@@ -6,11 +6,13 @@
 
 我以前玩《Suzerain》主要靠改存档，每次都要读两遍档，觉得有点麻烦，就给自己做了这个修改器。现在既可以改存档，也可以直接在游戏里调资源。开启选项预览后，把鼠标放在选项上，轻按一下 **Ctrl** 就能看到已知的直接效果。还有一些顺手做的小功能，欢迎大家[提提建议](https://github.com/lingjieheti/suzerain-save-studio/issues)～
 
+v0.25.0 已支持 Suzerain 4.0 新 DLC **The Neutral Lens**。在选档器输入“中立镜头”，或点第三个内置示例，可编辑电视台预算、个人财富、压力、收视率和人物关系。
+
 支持 Windows 10 / 11 x64。解压后双击即可编辑存档，也可以先打开内置示例试试。
 
 在选档窗口底部或编辑器左侧点 **赞助作者**，可离线查看微信赞赏码、PayPal 和 USDT 收款码。USDT 使用 **TRON（TRC20）** 网络。
 
-**[下载 v0.24.4 Windows 完整包](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.24.4/SuzerainSaveStudio-0.24.4-Live-Preview-win-x64.zip)** · [发布说明与 SHA-256](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.24.4) · [♡ 赞助作者](SPONSOR.md)
+**[下载 v0.25.0 Windows 完整包](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.25.0/SuzerainSaveStudio-0.25.0-Live-Preview-win-x64.zip)** · [发布说明与 SHA-256](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.25.0) · [♡ 赞助作者](SPONSOR.md)
 
 ![液态玻璃外观的 Windows 编辑器，里奇亚内置示例显示预算、权威和能源](docs/images/rizia-workspace.png)
 
@@ -31,7 +33,7 @@
 - **随手搜索**。点放大镜或按 **Ctrl+F** 就能输入，按 **↓** 进入结果列表。把刚编辑的数值改回当前值后，可以直接离开该字段，之前可用的「重做」也能继续使用。
 - **跟踪同一字段**。例如在「高级字段」搜索 `PO`，选中公众支持度。游戏再次写入同一个存档后，按 **Ctrl+R** 即可保留搜索和选中项，直接对照新的分值。
 - **查看当前民意**。载入战役，按 **Ctrl+F8**。如果游戏提供该数值，面板会显示当前战役的民意分值，打开期间会随游戏更新。它是游戏内部的支持度分数。桌面端也可在「高级字段」搜索「民意」或 `PO`，查看存档里的公众支持度。
-- **收藏字段**。选中常用或高级字段，在右侧点“收藏字段”。换同一战役的存档后，到“高级字段”点“只看收藏”，可继续编辑这些数值。索德兰和里奇亚各用一份收藏。
+- **收藏字段**。选中常用或高级字段，在右侧点“收藏字段”。换同一战役的存档后，到“高级字段”点“只看收藏”，可继续编辑这些数值。每个战役各用一份收藏。
 - **查索德兰能源保护法**。在「高级字段」搜索 `EPA`，可对照存档中的政策和第三回合决策记录。想看 49% 的选项，直接搜 `EPA 49%`。
 - **查里奇亚资源**。在高级字段搜索“能源”时，当前库存会排在收入修正项前面。在「资源与经济」或「高级字段」搜索 `APT`、`BPT`、`EPT`，可分别找到权威、预算、能源的每回合净变化。也可以直接粘贴攻略里的 `+3Apt`。例如里奇亚示例会显示它自己存下的权威净变化 **+7**。净变化是存档记下的汇总值，游戏结算时可能重新计算。
 - **选择前查看结果**。按 **Ctrl+F8**，开启「按 Ctrl 查看选项结果」，再关掉面板。将鼠标指向选项，轻按一下左或右 **Ctrl**，就能看到「私人资产 +2」这样的变化。再按一次或移开鼠标，小窗就会收起。换一个选项后可再次按 Ctrl 查看。此功能默认关闭，剧情结果尚不明确时会显示「暂无可确认的直接效果」。[查看游戏内提示实拍](docs/images/choice-preview.jpg)
@@ -57,6 +59,7 @@
 | --- | --- |
 | 索德兰本体 | 51 项常用字段，涵盖经济、政治、人物、外交与军事。预算与私人资产均有 +5 快捷操作。 |
 | 里奇亚 DLC | 63 项常用字段，涵盖资源、军备、家族与外交。可将库存设为 99 或 999，预览中可核对联动上限。 |
+| The Neutral Lens DLC | 18 项常用字段，涵盖资金与压力、收视与节目、人物关系和报道风格。可将电视台预算调至当前存档的上限，或将压力调至下限。 |
 | 找字段 | 常用页与高级页支持多词检索、结果计数和待保存筛选。可搜中文释义、原始键或本地化字段名，例如葡语界面输入 `orcamento` 就能找到 `Orçamento`。中文词库覆盖已检查的 4,097 个高级字段。 |
 | 修改与复用 | 在预览中逐项撤回。字段 CSV 的 `Original` 列保留存档原值，`Current` 列反映修改预览，包括自动调高的里齐亚资源上限。也可导入或导出绑定当前战役的修改方案。 |
 | 保存与恢复 | 覆盖与恢复前都会备份当前文件。按 **Ctrl+O** 或把 Suzerain 的 `.bak` 备份拖入编辑器，再按 **Ctrl+S** 选择「另存为」，即可取出 JSON 副本。已移到其他文件夹的备份也适用。 |
@@ -79,7 +82,7 @@
 Press **Ctrl+F8** during a campaign to see its public opinion score when available. This read-only number is the game's internal score. In the desktop editor, search **Advanced** for `PO` to find the saved value.
 Start typing `Rizia auto turn 3` as soon as the save picker opens. Results use your latest search when the scan finishes. Add a local date or time from the **Modified** column, such as `18:45`, to distinguish saves from the same turn. Paste a guide entry such as `["BaseGame.GovernmentBudget"]=20` into **Advanced** to find that exact field. Enter your preferred amount in the inspector to make the edit.
 
-Bookmark any available field in its inspector and find it again under **Advanced** with the favorites filter. Sordland and Rizia keep separate lists. In the live panel, use **−5, −1, +1, +5** to prepare a change, then preview and confirm it.
+Bookmark any available field in its inspector and find it again under **Advanced** with the favorites filter. Favorites are stored per campaign. In the live panel, use **−5, −1, +1, +5** to prepare a change, then preview and confirm it.
 
 To see what a choice changes, enable **Preview choices with Ctrl** in the **Ctrl+F8** panel, close it, then point to the choice and tap either Ctrl key. Tap again or move away to dismiss the preview.
 
@@ -87,7 +90,7 @@ The desktop editor uses equal-width digits in numeric columns and inputs. The Ct
 
 New installations open in **Fjord**. Move the pointer along a glass button to see the highlight follow its edge, then press to see it shift inward. Rizia’s three resource balances share one solid strip, with income and caps alongside each balance. Under **Appearance**, choose **Paper**, **Forest**, **Fjord** or **Midnight**. Pair any theme with **Clear** for more background color, **Frosted** for a quieter toolbar and sidebar, or **Solid** for an opaque finish. Turning off Windows animations keeps the desktop glass still. High contrast or disabled transparency gives it a solid finish.
 
-Download and extract the Windows x64 ZIP above. Run the executable, open a discovered save or try either built-in sample. Select a field, enter a value and apply it. In **Review changes**, inspect each original and proposed value before saving. To use the optional in-game resource panel, choose **Live mode** on startup. It requires an existing BepInEx 6 IL2CPP installation. After installation, open a campaign and press **Ctrl+F8**. In a live Sordland campaign, v0.13.1 changed the government budget from 16 to 17 and personal wealth from 1 to 2, and restored both original values. The game's top bar and the panel agreed after all four writes. Rizia’s three resources have been tested in simulation only. [HUD verification and test coverage](VALIDATION.md)
+Download and extract the Windows x64 ZIP above. Run the executable, open a discovered save or try one of the three built-in samples. Select a field, enter a value and apply it. In **Review changes**, inspect each original and proposed value before saving. To use the optional in-game resource panel, choose **Live mode** on startup. It requires an existing BepInEx 6 IL2CPP installation. After installation, open a campaign and press **Ctrl+F8**. In a live Sordland campaign, v0.13.1 changed the government budget from 16 to 17 and personal wealth from 1 to 2, and restored both original values. The game's top bar and the panel agreed after all four writes. Rizia’s three resources have been tested in simulation only. [HUD verification and test coverage](VALIDATION.md)
 
 ## 从源码构建
 

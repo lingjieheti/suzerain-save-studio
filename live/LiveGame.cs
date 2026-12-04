@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Language.Lua;
-using PixelCrushers.DialogueSystem;
+using MoonSharp.Interpreter;
 using UnityEngine.SceneManagement;
 
 namespace SuzerainSaveStudio.Live;
@@ -10,12 +9,14 @@ public sealed class LiveField
 {
     public string Key { get; }
     public int Value { get; }
+    public int Minimum { get; }
     public int? Cap { get; }
 
-    internal LiveField(string key, int value, int? cap)
+    internal LiveField(string key, int value, int minimum, int? cap)
     {
         Key = key;
         Value = value;
+        Minimum = minimum;
         Cap = cap;
     }
 }
@@ -71,11 +72,15 @@ public sealed class Snapshot
 }
 
 // Called on Unity's main thread. Reads and writes only pre-existing numeric
-// Dialogue System variables. Each set is a single slot in the active campaign.
+// Veins variables. Each set is a single slot in the active campaign.
 public static class LiveGame
 {
     private const string Main = "StoryPack_Main";
     private const string Rizia = "StoryPack_Rizia";
+    internal const string NeutralLens = "StoryPack_Stories_NeutralLens";
+    internal const string TvBudget = "MediaStory.TV_Budget";
+    internal const string Wealth = "MediaStory.Ilias_PersonalWealth";
+    internal const string Stress = "MediaStory.Ilias_Stress";
     private const string GovernmentBudget = "BaseGame.GovernmentBudget";
     private const string Inactive = "请载入战役。 / Load a campaign.";
     private const string Stale = "战役或回合已切换，请刷新。 / Session changed. Refresh.";
@@ -83,12 +88,9 @@ public static class LiveGame
     private static bool ReadFiniteNumber(string key, out double value)
     {
         value = 0;
-        if (!DialogueLua.DoesVariableExist(key)) return false;
-        var result = DialogueLua.GetVariable(key);
-        if (result == null || !result.IsNumber) return false;
-        var number = result.luaValue?.TryCast<LuaNumber>();
-        if (number == null) return false;
-        value = number.Number;
+        var result = VeinsRuntimeManager.Lua?.GetVariable(key);
+        if (result == null || result.Type != DataType.Number) return false;
+        value = result.Number;
         return double.IsFinite(value);
     }
 
@@ -101,20 +103,23 @@ public static class LiveGame
         return true;
     }
 
-    private static void AddField(List<LiveField> list, string key, string capKey = null)
+    private static void AddField(List<LiveField> list, string key, string capKey = null, string minKey = null)
     {
         if (!ReadInteger(key, out var value)) return;
+        int minimum = key == GovernmentBudget ? int.MinValue : 0;
+        if (minKey != null && !ReadInteger(minKey, out minimum)) return;
         int? cap = null;
         if (capKey != null)
         {
-            if (!ReadInteger(capKey, out var maximum) || maximum < 0) return;
+            if (!ReadInteger(capKey, out var maximum) || maximum < minimum) return;
             cap = maximum;
         }
-        list.Add(new LiveField(key, value, cap));
+        list.Add(new LiveField(key, value, minimum, cap));
     }
 
     private static double? ReadPublicOpinion(string story)
     {
+        if (story != Main && story != Rizia) return null;
         var key = story == Main ? "BaseGame.Public_Opinion" : "RiziaDLC.Country_PublicOpinion";
         try
         {
@@ -135,14 +140,20 @@ public static class LiveGame
             var flow = managers ? managers.GameFlowManager : null;
             var scene = SceneManager.GetActiveScene();
             if (!scene.IsValid() || !scene.isLoaded) return new Snapshot(Inactive);
-            var currentStep = flow && flow.isActiveAndEnabled ? flow.currentStep : null;
-            if (currentStep == null) return new Snapshot(Inactive);
-            string story = flow.currentGameFlowData?.StoryPack;
+            if (!flow || !flow.isActiveAndEnabled || !VeinsRuntimeManager.IsLoaded) return new Snapshot(Inactive);
+            var persistence = PersistenceManager.Instance;
+            if (!persistence) return new Snapshot(Inactive);
+            string story = persistence.GetCurrentStoryPack();
             int turn = flow.CurrentTurnNo;
             int step = flow.CurrentStepNo;
-            if (story != Main && story != Rizia)
+            if (story != Main && story != Rizia && story != NeutralLens)
                 return new Snapshot("暂不支持此战役。 / Unsupported campaign.");
             if (turn < 1 || step < 1) return new Snapshot(Inactive, story);
+            var currentTurn = flow.GetCurrentTurn();
+            var steps = currentTurn?.Steps;
+            if (steps == null || step > steps.Count) return new Snapshot(Inactive, story);
+            var currentStep = steps[step - 1];
+            if (currentStep == null) return new Snapshot(Inactive, story);
 
             var fields = new List<LiveField>();
             int expectedCount;
@@ -152,15 +163,21 @@ public static class LiveGame
                 AddField(fields, "BaseGame.PersonalWealth");
                 expectedCount = 2;
             }
-            else
+            else if (story == Rizia)
             {
                 AddField(fields, "RiziaDLC.Resources_Budget", "RiziaDLC.Rizia_HUDStat_Budget_Max");
                 AddField(fields, "RiziaDLC.Resources_Authority", "RiziaDLC.Rizia_HUDStat_Authority_Max");
                 AddField(fields, "RiziaDLC.Resources_Energy", "RiziaDLC.Rizia_HUDStat_Energy_Max");
                 expectedCount = 3;
             }
-            var persistence = PersistenceManager.Instance;
-            var data = persistence ? persistence.activeSaveFile?.saveData : null;
+            else
+            {
+                AddField(fields, TvBudget, TvBudget + "_Max", TvBudget + "_Min");
+                AddField(fields, Wealth, Wealth + "_Max", Wealth + "_Min");
+                AddField(fields, Stress, Stress + "_Max", Stress + "_Min");
+                expectedCount = 3;
+            }
+            var data = persistence.activeSaveFile?.saveData;
             if (data == null || data.currentStoryPack != story)
                 return new Snapshot("等待读取战役存档。 / Waiting for an active save.", story, turn, step, fields);
 
@@ -180,6 +197,14 @@ public static class LiveGame
         // The game retains its own text, formatting and display limits on each HUD slot.
         // Some scenes have a live campaign but do not have a HUD.
         var panels = Panels.Instance;
+        if (key == Stress && panels)
+        {
+            var bottom = panels.BottomLeftPanel;
+            var portrait = bottom ? bottom.portraitStat : null;
+            if (portrait && portrait.currentHUDPortraitStatData?.HUDPortraitStatProperties?.StatVariable == key)
+                portrait.Setup();
+            return;
+        }
         var hud = panels ? panels.HUDPanel : null;
         var slots = hud ? hud.instantiatedHUDStats : null;
         if (slots == null) return;
@@ -206,19 +231,14 @@ public static class LiveGame
                 message = "此项目当前不可用。 / Field unavailable.";
                 return false;
             }
-            if (field.Value != previous.Value || field.Cap != previous.Cap)
+            if (field.Value != previous.Value || field.Minimum != previous.Minimum || field.Cap != previous.Cap)
             {
-                message = "原值或上限已变，请刷新。 / Value or cap changed. Refresh.";
+                message = "原值或范围已变，请刷新。 / Value or range changed. Refresh.";
                 return false;
             }
-            if (value < 0 && key != GovernmentBudget)
+            if (!LiveAdjustment.InRange(field, value))
             {
-                message = "请输入非负整数。 / Enter a nonnegative integer.";
-                return false;
-            }
-            if (field.Cap.HasValue && value > field.Cap.Value)
-            {
-                message = "新值超过当前上限。 / Value exceeds the current cap.";
+                message = "数值超出当前范围。 / Value outside the current range.";
                 return false;
             }
             if (field.Value == value)
@@ -227,7 +247,7 @@ public static class LiveGame
                 return true;
             }
             attempted = true;
-            DialogueLua.SetVariable(field.Key, value);
+            VeinsRuntimeManager.SetInt(field.Key, value);
             var after = Read();
             if (!current.SameSession(after) || after.Find(key)?.Value != value)
             {

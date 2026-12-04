@@ -20,6 +20,8 @@ internal static class Program
         var monica = "Variable[\"BaseGame.Relations_Monica_Opinion\"]";
         Check("莫妮卡关系 +1", $"{monica} = {monica} + 1;", chinese: true);
         Check("Government budget -2", $"{Budget} = {Budget} - 2;");
+        Check("电视台预算 +2\n压力 -1", "MediaStory.TV_Budget += 2; MediaStory.Ilias_Stress -= 1;", chinese: true, articy: true);
+        Check("TV rating set to 3", "Variable['MediaStory.TV_Rating'] = 3;");
         Check("帕莱斯贸易预算修正 设为 -5", "Variable['RiziaDLC.Budget_Modifier_PalesTrade'] = - 5;", chinese: true);
         Check("Economy score -1", "GameCondition.EducationFunding = true; BaseGame.Economy -= 1;", articy: true);
         Check("帕贝尔关系 +1", "RiziaDLC.Relations_Pabel += 1;", chinese: true, articy: true);

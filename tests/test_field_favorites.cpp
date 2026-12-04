@@ -40,6 +40,13 @@ int main() {
         check(!set(main, stock, true, first, isolated.key), "Reject cross-campaign keys");
         check(!set("Unknown", budget, true, first, isolated.key), "Reject unknown campaigns");
         check(set(rizia, stock, true, other, isolated.key) && other==Keys{stock}, "DLC has independent favorites");
+        Keys lens;
+        const std::string lensKey="MediaStoryUI.Compass_Player_X";
+        check(set(rizia::kNeutralLensStory,lensKey,true,lens,isolated.key) &&
+              read(rizia::kNeutralLensStory,restarted,isolated.key) && restarted==Keys{lensKey},
+              "DLC favorites persist outside its primary namespace");
+        check(!set(main,lensKey,true,first,isolated.key) && !set(rizia::kNeutralLensStory,stock,true,lens,isolated.key),
+              "DLC favorites reject fields from other campaigns");
         check(set(main, budget, false, first, isolated.key) && first==Keys{event,alternate}, "Remove a favorite");
         check(set(main, budget, false, other, isolated.key) && other==first, "Repeated removal preserves other fields");
         check(read(rizia, restarted, isolated.key) && restarted==Keys{stock}, "Removing a main field preserves DLC");

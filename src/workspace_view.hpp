@@ -162,7 +162,7 @@ void layout() {
     visible(COPY_KEY,g.tab==4); visible(EXPORT_CSV,g.tab==4); EnableWindow(ctl(EXPORT_CSV),g.doc!=nullptr);
     auto* f = g.doc ? g.doc->find(g.selected) : nullptr;
     visible(g.edit,edit&&(!f||!f->is_bool)); visible(BOOL_FALSE,edit&&f&&f->is_bool); visible(BOOL_TRUE,edit&&f&&f->is_bool);
-    visible(PRESET99,g.tab==0); visible(PRESET999,g.tab==0); visible(AUTOCAP,g.tab==0&&!isBase());
+    visible(PRESET99,g.tab==0); visible(PRESET999,g.tab==0); visible(AUTOCAP,g.tab==0&&isRizia());
     visible(PATCH_IMPORT,g.tab==4); visible(PATCH_EXPORT,review); visible(CONFIRM_SAVE,review);
     visible(SAVEAS,review); visible(UNDOALL,review); visible(REVIEW_REVERT,review);
     visible(BACKUP_REFRESH,backup); visible(BACKUP_FOLDER,backup);
@@ -238,18 +238,19 @@ void resourceSymbol(HDC dc,int kind,bool base,int x,int y,COLORREF ink) {
 }
 
 void paintMetrics(HDC dc,const WorkspaceGeometry& a) {
-    const char* keys[]={"BaseGame.GovernmentBudget","BaseGame.PersonalWealth","BaseGame.Economy"};
+    const auto keys=campaignMetricKeys();
+    const wchar_t* lensLabels[]={L"Personal wealth",L"TV budget",L"Stress"};
     const wchar_t* labels[]={L"预算",L"个人财富",L"经济水平"};
     // Resource colors stay in the symbols. One quiet surface lets the eye
     // compare balances across the three columns on the same baseline.
     const COLORREF inks[]={Theme::dark()?RGB(231,191,137):RGB(128,77,33),
                            Theme::dark()?RGB(199,177,234):RGB(104,72,139),
                            Theme::dark()?RGB(145,211,195):RGB(39,104,93)};
-    const bool base=isBase(), tall=a.metricHeight>=70;
+    const bool simple=!isRizia(), tall=a.metricHeight>=70;
     const int y=a.headerBottom;
     workspaceCard(dc,rect(a.left,y,a.content,a.metricHeight),Theme::panel,Theme::line,tall?18:14);
     rizia::ChangeMap linkedCaps;
-    if(!base) {
+    if(!simple) {
         try { linkedCaps=linkedCapChanges(); }
         catch(const std::exception&) { /* Keep conflicting explicit values visible until Review. */ }
     }
@@ -262,32 +263,36 @@ void paintMetrics(HDC dc,const WorkspaceGeometry& a) {
             fill(dc,rect(x,y+inset,1,a.metricHeight-2*inset),Theme::line);
         }
         const auto& resource=riziaResources[i];
-        const char* key=base?keys[i]:resource.stock;
+        const char* key=keys[i];
         const auto balance=val(key);
         const auto ink=inks[i];
-        int labelX=x+pad, labelY=y+(tall?14:base?19:6);
+        int labelX=x+pad, labelY=y+(tall?14:simple?19:6);
         HFONT numberFont=tall?g.large:g.compactNumber;
         const int numberDip=MulDiv(typography::width(dc,numberFont,balance),96,g.dpi);
         // At compact heights reserve the right of the first line for the value.
         int labelW=tall?inner:std::clamp(inner-numberDip-8,inner/2,inner-4);
-        const auto label=tr(base?labels[i]:resource.balanceLabel);
+        const auto label=tr(isNeutralLens()?lensLabels[i]:isBase()?labels[i]:resource.balanceLabel);
+        auto symbol=[&](int sx,int sy){
+            if(isNeutralLens() && i==2)icons::draw(dc,icons::Symbol::Pulse,px(sx),px(sy),px(16),ink);
+            else resourceSymbol(dc,isNeutralLens()?1-i:i,simple,sx,sy,ink);
+        };
         const int numberX=tall?labelX:labelX+labelW+3;
         if(tall) {
             const auto tint=glass::mix(Theme::panel,ink,Theme::dark()?.16:.10);
             workspaceCard(dc,rect(labelX,y+12,25,25),tint,tint,12);
-            resourceSymbol(dc,i,base,labelX+5,y+16,ink);
+            symbol(labelX+5,y+16);
             labelX+=33;labelW-=33;
         } else if(typography::width(dc,g.small,label)<=px(labelW-22)) {
-            resourceSymbol(dc,i,base,labelX,labelY+3,ink);
+            symbol(labelX,labelY+3);
             labelX+=21;labelW-=21;
         }
         drawText(dc,label,rect(labelX,labelY,labelW,21),tall?g.emphasis:g.small,Theme::text);
-        const int numberW=tall?(base?inner:std::clamp(numberDip+3,inner/3,inner*3/5)):x+width-pad-numberX;
+        const int numberW=tall?(simple?inner:std::clamp(numberDip+3,inner/3,inner*3/5)):x+width-pad-numberX;
         if(numberDip>numberW)numberFont=tall?g.compactNumber:g.tableNumber;
-        drawText(dc,balance,rect(numberX,tall?y+38:base?y+15:y+3,numberW,tall?45:26),numberFont,
+        drawText(dc,balance,rect(numberX,tall?y+38:simple?y+15:y+3,numberW,tall?45:26),numberFont,
                  pending().count(key)?Theme::accentInk:Theme::text,
                  (tall?DT_LEFT:DT_RIGHT)|DT_VCENTER|DT_SINGLELINE);
-        if(base)continue;
+        if(simple)continue;
 
         const auto linked=linkedCaps.find(resource.cap);
         const auto capText=tr(L"上限 ")+(linked==linkedCaps.end()?val(resource.cap):wide(linked->second));

@@ -1,13 +1,14 @@
 # Suzerain Save Studio 游戏内实时面板
 
-适用于 Windows x64 Steam 版《Suzerain》和 BepInEx 6 IL2CPP。此技术预览使用游戏内的 Dialogue System 变量接口。安装后可直接在当前回合读写数值。离线存档修改器仍可单独使用。
+适用于 Windows x64 Steam 版《Suzerain》4.0 和 BepInEx 6 IL2CPP。v0.25.0 通过游戏的 Veins 接口读取变量并写入整数。3.1 版游戏可继续使用 [v0.24.4 完整包](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.24.4)。安装后可直接在当前回合读写数值。离线存档修改器仍可单独使用。
 
 | 战役 | 可修改的数值 |
 | --- | --- |
 | 索德兰 | 政府预算、私人资产 |
 | 里奇亚 | 预算、权威、能源 |
+| The Neutral Lens | 电视台预算、个人财富、压力。每项按当前战役的上下限预览、确认和回读。 |
 
-按 **Ctrl+F8** 可以查看当前战役的**民意分值**。游戏提供该值时，面板会只读显示，保留负值与小数。它表示游戏内部的公众支持度。面板打开期间会定时重新读取。
+在索德兰与里奇亚，按 **Ctrl+F8** 可以查看当前战役的**民意分值**。游戏提供该值时，面板会只读显示，保留负值与小数。它表示游戏内部的公众支持度。面板打开期间会定时重新读取。
 
 ![v0.22.0 雾蓝主题模拟预览，显示里奇亚的民意分值与资源](https://raw.githubusercontent.com/lingjieheti/suzerain-save-studio/v0.22.0/docs/images/live-glass-preview.png)
 
@@ -33,7 +34,17 @@
 
 也可以将 `SuzerainSaveStudio.Live.dll` 手动放入游戏的 `BepInEx/plugins/SuzerainSaveStudio/`。游戏需已用 BepInEx 6 IL2CPP 成功运行过一次。已有基于该宿主的翻译插件时，可直接使用同一个宿主。卸载时先退出游戏，然后只移除上述目录中的 `SuzerainSaveStudio.Live.dll`。
 
+### 4.0 首次启动时遇到 Unity 模块下载错误
+
+若 BepInEx 日志显示下载 `6000.3.27.zip` 返回 404，先退出游戏。在解压目录运行以下 PowerShell 命令，将路径替换为自己的游戏目录。脚本从 Unity 官方下载并校验 6000.3.27f2 的 Windows 模块包（约 385 MB），将 82 个引擎模块打包到游戏目录的 `BepInEx/unity-libs`。再次启动游戏，让 BepInEx 生成 4.0 绑定；完成后退出游戏并安装面板。[Unity 官方组件](https://unity.com/releases/editor/whats-new/6000.3.27f2)
+
+```powershell
+.\prepare_unity_cache.ps1 -GameRoot "D:\SteamLibrary\steamapps\common\Suzerain"
+```
+
 ## 验证范围
+
+v0.25.0 已按 Steam build 27088448 和 Unity 6000.3.27f2 的实际游戏程序集编译。已用模拟战役完成电视台预算、财富和压力的读写回归。真实 DLC 剧情中的显示和结算仍待实测。
 
 0.20.0 在 Windows 上通过模拟战役和 Unity 界面检查，覆盖四种主题、中英文、320×240 至 1920×1080 的布局、键盘操作，以及浅色和深色场景背景下的文字对比度。新材质在真实游戏画面中的效果仍待实测。
 

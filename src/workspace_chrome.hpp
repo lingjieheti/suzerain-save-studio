@@ -257,7 +257,9 @@ void navSymbol(HDC dc, int id, int x, int y, COLORREF color) {
     static constexpr Symbol navigation[] = {Symbol::Economy, Symbol::Inventory, Symbol::People,
         Symbol::Globe, Symbol::Sliders, Symbol::Review, Symbol::Archive, Symbol::Book, Symbol::Heart};
     Symbol symbol;
-    if (id>=0 && id<static_cast<int>(std::size(navigation))) symbol=navigation[id];
+    if(isNeutralLens() && id==1)symbol=Symbol::Pulse;
+    else if(isNeutralLens() && id==3)symbol=Symbol::Document;
+    else if (id>=0 && id<static_cast<int>(std::size(navigation))) symbol=navigation[id];
     else switch (id) {
         case RELOAD: symbol=Symbol::Reload; break;
         case FOLDER: symbol=Symbol::Folder; break;

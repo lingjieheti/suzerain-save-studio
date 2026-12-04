@@ -196,6 +196,53 @@ void testSponsorDialog() {
     i18n::setLanguage(originalLanguage);
 }
 
+void testNeutralLens(){
+    const auto bytes=demo::bytes(demo::neutralLens);
+    const auto language=i18n::language;
+    i18n::setLanguage(0);
+    loadDocumentBytes(bytes,{},demo::neutralLens);
+    check(g.doc->story==rizia::kNeutralLensStory && documentTitle().find(L"The Neutral Lens")!=std::wstring::npos,
+          "The embedded practice save opens with its own campaign");
+    for(int page=0;page<4;++page){
+        navigate(page);
+        check(!g.rows.empty() && textOf(ctl(NAV_BASE+page))==tr(pageTitle(page)),
+              "DLC campaign pages contain their editable fields");
+        for(const auto& key:g.rows)check(definition(key) && definition(key)->tab==page,"DLC fields match the tab");
+    }
+    navigate(0);
+    check(!(GetWindowLongPtrW(ctl(AUTOCAP),GWL_STYLE)&WS_VISIBLE) &&
+          IsWindowEnabled(ctl(PRESET99)) && IsWindowEnabled(ctl(PRESET999)),
+          "DLC offers its own budget and stress actions");
+    selectRow("MediaStory.Ilias_PersonalWealth");
+    SetWindowTextW(g.edit,L"5");
+    check(applyInput() && effective("MediaStory.Ilias_PersonalWealth")=="5","DLC wealth can be edited");
+    navigate(4);
+    selectRow("MediaStory.TV_Budget_Max");
+    SetWindowTextW(g.edit,L"13");
+    check(applyInput(),"Edit a saved DLC budget ceiling");
+    navigate(0);
+    preset(99);preset(999);
+    check(effective("MediaStory.TV_Budget")=="13" && effective("MediaStory.Ilias_Stress")=="0" &&
+          linkedCapChanges().empty(),"DLC actions use the effective saved bounds independently");
+    navigate(4);
+    selectRow("MediaStorySetup.IsPrologueCompleted");
+    check(g.doc->find(g.selected)->is_bool,"DLC advanced page exposes a setup switch");
+    navigate(5);
+    const auto changes=preparedChanges();
+    check(g.review==changes && changes.size()==4,"DLC review shows the exact four changed fields");
+    const auto patch=rizia::serializePatch(changes,g.doc->story);
+    loadDocumentBytes(bytes,{},demo::neutralLens);
+    importPatch(patch);
+    check(g.tab==5 && pending()==changes && g.doc->original==bytes,"DLC patch imports into the practice save without writing it");
+    const std::string partial=R"({"currentStoryPack":"StoryPack_Stories_NeutralLens","variables":"Variable={['MediaStory.TV_Budget']=3,['MediaStory.Ilias_Stress']=8}"})";
+    loadDocumentBytes(partial,{},0);
+    navigate(0);
+    check(!IsWindowEnabled(ctl(PRESET99)) && !IsWindowEnabled(ctl(PRESET999)),"Missing DLC bounds disable their presets");
+    preset(99);preset(999);
+    check(pending().empty(),"DLC presets cannot materialize a missing field");
+    i18n::setLanguage(language);
+}
+
 void testSaveQueries() {
     rizia::discovery::Save snapshot;
     snapshot.story="StoryPack_Rizia";snapshot.turn="3";snapshot.campaignName="North Palace";
@@ -334,11 +381,14 @@ void testPickerCurrentSave(const fs::path& sample) {
 void testPickerFilterSelection(const fs::path& mainSample,const fs::path& riziaSample){
     const auto root=fs::temp_directory_path()/(L"suzerain-filter-selection-"+writeId());
     const auto newest=root/L"Slot.json",older=root/L"older"/L"Slot.json",palace=root/L"Palace.json";
+    const auto lens=root/L"Show.json";
     fs::create_directories(older.parent_path());
+    std::ofstream(lens,std::ios::binary)<<demo::bytes(demo::neutralLens);
     fs::copy_file(mainSample,newest);fs::copy_file(mainSample,older);fs::copy_file(riziaSample,palace);
     const auto now=fs::file_time_type::clock::now();
     fs::last_write_time(newest,now);fs::last_write_time(palace,now-std::chrono::hours(1));
     fs::last_write_time(older,now-std::chrono::hours(2));
+    fs::last_write_time(lens,now-std::chrono::hours(3));
     loadDocumentBytes(readFile(mainSample),older,0);
     save_picker::State picker;picker.roots={root};
     beginPickerScan(picker);finishPickerScan(picker);
@@ -351,6 +401,14 @@ void testPickerFilterSelection(const fs::path& mainSample,const fs::path& riziaS
                      reinterpret_cast<LPARAM>(picker.campaign));
     };
     check(shows(older),"Initial selection uses the full path of the open save");
+    campaign(3);
+    check(picker.rows.size()==1 && shows(lens),"Neutral Lens filter selects its campaign");
+    SetWindowTextW(picker.filter,L"中立镜头");
+    check(shows(lens),"Neutral Lens can be found by its Chinese name");
+    SetWindowTextW(picker.filter,L"Rizia");
+    check(picker.rows.empty(),"Neutral Lens does not inherit the Rizia search aliases");
+    SetWindowTextW(picker.filter,L"");
+    campaign(0);
     SetWindowTextW(picker.filter,L"Palace");
     check(shows(palace),"A matching fallback is available while the preferred save is hidden");
     SetWindowTextW(picker.filter,L"no such save");
@@ -396,7 +454,7 @@ void testPickerFilterSelection(const fs::path& mainSample,const fs::path& riziaS
     SendMessageW(fresh.win,WM_COMMAND,save_picker::RESCAN,0);finishPickerScan(fresh);
     check(fs::path(textOf(fresh.path))==newest,"A newer timestamp on refresh does not move the initial selection");
     DestroyWindow(fresh.win);
-    for(const auto& path:{newest,older,palace,older.parent_path(),root})fs::remove(path);
+    for(const auto& path:{newest,older,palace,lens,older.parent_path(),root})fs::remove(path);
 }
 
 void testSearchControls(const fs::path& sample) {
@@ -2222,6 +2280,7 @@ int main(int argc,char** argv){
         testBackupRefreshAndRestore(fs::u8path(argv[1]));
         testBackupSaveAs();
         testReloadView();
+        testNeutralLens();
         testSaveQueries();
         testPickerSearchWhileScanning(fs::u8path(argv[1]));
         testPickerCurrentSave(fs::u8path(argv[1]));

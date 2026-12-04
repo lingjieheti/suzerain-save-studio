@@ -1,194 +1,135 @@
 using System;
 using System.Collections.Generic;
-using PixelCrushers.DialogueSystem;
 using SuzerainSaveStudio.Live;
 
 internal static class ChoicePathChecks
 {
-    private const string PlusOne = "Variable['BaseGame.GovernmentBudget'] = Variable['BaseGame.GovernmentBudget'] + 1";
-    private const string SetThree = "Variable['BaseGame.GovernmentBudget'] = 3";
-
-    private static DialogueEntry Node(int id, string script = null)
-    {
-        var entry = new DialogueEntry { id = id, conversationID = 1, Sequence = "Continue()", userScript = script };
-        DialogueManager.masterDatabase.Entries.Add((1, id), entry);
-        return entry;
-    }
-
-    private static void Link(DialogueEntry from, DialogueEntry to)
-    {
-        from.outgoingLinks.Add(new Link { originConversationID = from.conversationID, originDialogueID = from.id,
-            destinationConversationID = to.conversationID, destinationDialogueID = to.id });
-    }
-
     internal static void Run()
     {
-        DialogueManager.masterDatabase = new DialogueDatabase();
-        var option = Node(1);
-        option.Sequence = "";
-        option.DialogueText = "Current option";
-        // Response.enabled means the engine has already tested the chosen option's own eligibility.
-        option.conditionsString = "CanOfferChoice()";
-        var response = new Response { enabled = true, destinationEntry = option };
-        var first = Node(2, PlusOne);
-        Link(option, first);
-        var checks = 0;
-        void Check(string expectedScript, string message, bool readingPrologue = false)
+        const string prologue = "0x010000C800003F0D";
+        const string budget = "MediaStory.TV_Budget += 2;";
+        var nodes = VeinsRuntimeManager.AllNodes = new();
+        var pending = new FlowRunner.GatheredChoices();
+        VeinsRuntimeManager._runner = new FlowRunner { _pendingChoices = pending };
+        var option = new FlowDialogueFragmentData { Id = "option", Parent = prologue };
+        nodes.Add(option.Id, option);
+        void Link(FlowNodeData source, FlowNodeData target)
         {
-            foreach (var chinese in new[] { true, false })
+            target.Parent = source.Parent;
+            source.OutputPins = new() { new() { NextNodeIds = new() { target.Id } } };
+            nodes[target.Id] = target;
+        }
+        int count = 0;
+        void Check(string expectedScript, string reason)
+        {
+            foreach (bool chinese in new[] { false, true })
             {
-                if (ChoicePath.Preview(response, chinese, readingPrologue) != ChoiceEffects.Preview(expectedScript, chinese))
-                    throw new Exception(message);
-                checks++;
+                var expected = ChoiceEffects.Preview(expectedScript, chinese, true);
+                if (ChoicePath.Preview(option.Id, chinese) != expected) throw new Exception(reason);
+                count++;
             }
         }
-        Check(PlusOne, "Read a silent instruction immediately after the chosen response");
 
-        option.userScript = PlusOne + "; -- an independent Lua field ends here";
-        var second = Node(3, SetThree);
-        Link(first, second);
-        Check(SetThree, "A subsequent guaranteed assignment replaces earlier deltas");
-        second.userScript = null;
-        first.userScript = null;
-        Check(PlusOne, "Keep the chosen entry's direct script");
-        option.userScript = null;
-        first.userScript = PlusOne;
-        second.userScript = SetThree;
-
-        first.conditionsString = "IsEligible()";
-        Check(null, "A single conditional successor is still uncertain");
-        first.conditionsString = null;
-        first.MenuText = "Another option";
-        Check(null, "Stop before another player choice");
-        first.MenuText = null;
-        first.DialogueText = "Another line";
-        Check(null, "Stop before an NPC line");
-        first.DialogueText = null;
-        first.currentLocalizedDialogueText = "Localized dialogue";
-        Check(null, "Visible text can live exclusively in a localization field");
-        first.currentLocalizedDialogueText = null;
-        first.Sequence = "PlaySound(test)";
-        Check(null, "An opaque sequence is never followed");
-        first.Sequence = "";
-        Check(null, "An untyped empty entry is not an automatic instruction");
-        first.Sequence = "Continue()";
-        Link(option, second);
-        Check(null, "Do not add the two alternatives together");
-        option.outgoingLinks.RemoveAt(1);
-        option.outgoingLinks[0].isConnector = true;
-        Check(null, "Stop at a connector");
-        option.outgoingLinks[0].isConnector = false;
-        option.outgoingLinks[0].destinationConversationID = 2;
-        Check(null, "Keep previews within their conversation");
-        option.outgoingLinks[0].destinationConversationID = 1;
-        Link(second, first);
-        Check(null, "A cycle does not produce a finite effect");
-        second.outgoingLinks.Clear();
-        first.sceneEventGuid = "scripted scene event";
-        Check(null, "Do not inspect an event as a pure instruction");
-        first.sceneEventGuid = null;
-        first.onExecute = new EntryEvent { Persistent = 1 };
-        Check(null, "Registered Unity events make the result unknown");
-        first.onExecute = new EntryEvent { Calls = 1 };
-        Check(null, "Runtime event listeners also stop the preview");
-        first.onExecute = null;
-        var tail = second;
-        for (int id = 4; id < 12; id++)
+        var apply = new FlowInstructionData { Id = "apply", Expression = budget };
+        Link(option, apply);
+        Check(null, "A node outside the currently offered choices is stale");
+        pending.Choices.Add(new Choice { NodeId = "other" });
+        pending.InstructionPaths.Add(new() { "MediaStory.TV_Budget += 7;" });
+        pending.Choices.Add(new Choice { NodeId = option.Id });
+        pending.InstructionPaths.Add(new());
+        Check(budget, "One deterministic instruction after the bound response");
+        var ownPath = pending.InstructionPaths[1];
+        ownPath.Add("MediaStory.TV_Budget += 1; // before this response");
+        Check("MediaStory.TV_Budget += 3;", "Include only the selected option's pending instruction path");
+        ownPath.Clear();
+        var prefix = new FlowInstructionData { Id = "prefix", Parent = option.Parent, Expression = "MediaStory.TV_Budget = 3;" };
+        nodes.Add(prefix.Id, prefix);
+        ownPath.Add(prefix.Id);
+        Check("MediaStory.TV_Budget = 5;", "Pending instruction node IDs resolve within the same dialogue");
+        ownPath[0] = "unresolved";
+        Check(null, "An unresolved pending instruction makes the result uncertain");
+        ownPath.Clear();
+        var hub = new FlowHubData { Id = "hub" };
+        var connector = new FlowConnectorData { Id = "edge" };
+        Link(option, hub); Link(hub, connector); Link(connector, apply);
+        Check(budget, "Unambiguous connectors preserve a direct effect");
+        hub.OutputPins[0].NextNodeIds.Add("alternative");
+        Check(null, "Multiple outgoing targets are alternatives");
+        hub.OutputPins[0].NextNodeIds.RemoveAt(1);
+        hub.OutputPins.Add(new());
+        Check(null, "Even an empty second output pin can be a condition");
+        hub.OutputPins.RemoveAt(1);
+        Link(connector, hub);
+        Check(null, "An automatic cycle is not bounded");
+        Link(connector, apply);
+        apply.Parent = "another";
+        Check(null, "Stay inside the bound dialogue");
+        apply.Parent = prologue;
+        var guard = new FlowConditionData { Id = "guard" };
+        Link(option, guard); Link(guard, apply);
+        Check(null, "Never evaluate conditions to manufacture a direct effect");
+        var image = new FlowInstructionData { Id = "image", Expression = "PrologueImage(\"Prologue/pe_test\");" };
+        var narrator = new FlowDialogueFragmentData { Id = "narration", Speaker = "0x010000000000097D", Text = "A plain line." };
+        Link(option, image); Link(image, narrator); Link(narrator, apply);
+        Check(budget, "The game's illustrated reading prologue can lead directly to an instruction");
+        narrator.Text = "[lua(sideEffect())]";
+        Check(null, "A formatted narration can dispatch a callback");
+        narrator.Text = "A plain line.";
+        narrator.MenuText = "Choose again";
+        Check(null, "Never cross another player choice");
+        narrator.MenuText = "";
+        narrator.Speaker = "someone else";
+        Check(null, "Ordinary dialogue is a separate interaction");
+        narrator.Speaker = "0x010000000000097D";
+        image.Expression += "OtherAction();";
+        Check(null, "Opaque gameplay calls cannot be treated as presentation");
+        Link(option, apply);
+        pending.Choices.Add(new Choice { NodeId = option.Id });
+        pending.InstructionPaths.Add(new());
+        Check(null, "Duplicate option IDs with distinct paths cannot be disambiguated");
+        pending.Choices.RemoveAt(2);
+        Check(null, "Mismatched pending arrays cannot resolve a binding");
+        pending.InstructionPaths.RemoveAt(2);
+        var tail = (FlowNodeData)apply;
+        for (int i = 0; i < 10; i++)
         {
-            var next = Node(id);
+            var next = new FlowConnectorData { Id = "long" + i };
             Link(tail, next);
             tail = next;
         }
-        Check(null, "An arbitrarily long automatic chain has no proven end");
-        response.enabled = false;
-        Check(null, "Disabled response has no direct effect");
-        response.enabled = true;
-        option.outgoingLinks.Clear();
-        var flag = Node(20, "Variable['BaseGame.Prologue_Test'] = true;");
-        var illustration = Node(21, "PrologueImage(\"pe_test\"); ");
-        var narrator = Node(22);
-        narrator.Sequence = "";
-        narrator.ActorID = 7;
-        narrator.fields.Add("en", "Narration in the game's localization field");
-        var consequence = Node(23, SetThree);
-        DialogueManager.masterDatabase.Actors[7] = new Actor { Name = "Narrator" };
-        Link(option, flag);
-        Link(flag, illustration);
-        Link(illustration, narrator);
-        Link(narrator, consequence);
-        Check(SetThree, "Follow an illustrated prologue narration to its deterministic effects", true);
-        Check(null, "Illustrated narrative is not transparent outside the reading prologue");
-        narrator.ActorID = 98;
-        Check(null, "A speaker of unknown identity is not a narrator", true);
-        narrator.ActorID = 7;
-        DialogueManager.masterDatabase.Actors[7].IsPlayer = true;
-        Check(null, "Never cross a player's response", true);
-        DialogueManager.masterDatabase.Actors[7].IsPlayer = false;
-        illustration.userScript += "AnotherCall();";
-        Check(null, "Only a standalone literal prologue illustration is transparent", true);
-        illustration.userScript = "PrologueImage(\"pe_test\");";
-        narrator.userScript = PlusOne;
-        Check(null, "An active narration is not a presentation-only bridge", true);
-        narrator.userScript = null;
-        narrator.fields["en"] = "[lua(SomeCall())]";
-        Check(null, "A Lua substitution in narrator text is opaque", true);
-        narrator.fields["en"] = "Plain narration";
-        narrator.currentLocalizedSequence = "DisplayAndNotify()";
-        Check(null, "Localized sequences can have independent effects", true);
-        narrator.currentLocalizedSequence = null;
-        Link(narrator, first);
-        Check(null, "A choice after the narration ends the preview", true);
-        Console.WriteLine($"{checks} choice path checks passed.");
+        Check(null, "Automatic traversal has a hard limit");
+        VeinsRuntimeManager._runner = null;
+        Check(null, "Closing the live menu clears the preview");
+        Console.WriteLine($"{count} Veins choice path checks passed.");
     }
 }
 
-namespace PixelCrushers.DialogueSystem
+public class FlowNodeData
 {
-    public sealed class EntryEvent
+    public string Id, Parent, Text;
+    public bool IsStartNode, IsExitNode;
+    public List<FlowOutputPin> OutputPins = new();
+    public class FlowOutputPin { public List<string> NextNodeIds = new(); }
+    public T TryCast<T>() where T : FlowNodeData => this as T;
+}
+public class FlowDialogueFragmentData : FlowNodeData { public string Speaker, StageDirections, MenuText; }
+public class FlowHubData : FlowNodeData { }
+public class FlowConnectorData : FlowNodeData { }
+public class FlowInstructionData : FlowNodeData { public string Expression; }
+public class FlowConditionData : FlowNodeData { }
+public struct Choice { public string NodeId; }
+public class FlowRunner
+{
+    public GatheredChoices _pendingChoices;
+    public class GatheredChoices
     {
-        public int Persistent, Calls;
-        public int GetPersistentEventCount() => Persistent;
-        public int GetCallsCount() => Calls;
+        public IntPtr Pointer = new IntPtr(1);
+        public List<Choice> Choices = new();
+        public List<List<string>> InstructionPaths = new();
     }
-
-    public sealed class DialogueEntry
-    {
-        public int id, conversationID, ActorID;
-        public bool isRoot, isGroup;
-        public string Sequence, ResponseMenuSequence, userScript, conditionsString, MenuText, DialogueText, sceneEventGuid;
-        public string currentLocalizedMenuText, currentLocalizedDialogueText, currentLocalizedSequence, currentLocalizedResponseMenuSequence;
-        public EntryEvent onExecute;
-        public Dictionary<string, string> fields = new();
-        public List<Link> outgoingLinks = new();
-    }
-
-    public sealed class Link
-    {
-        public int originConversationID, originDialogueID, destinationConversationID, destinationDialogueID;
-        public bool isConnector;
-    }
-
-    public sealed class Response
-    {
-        public bool enabled;
-        public DialogueEntry destinationEntry;
-    }
-
-    public sealed class DialogueDatabase
-    {
-        public Dictionary<(int, int), DialogueEntry> Entries = new();
-        public Dictionary<int, Actor> Actors = new();
-        public DialogueEntry GetDialogueEntry(int conv, int id) => Entries.GetValueOrDefault((conv, id));
-        public Actor GetActor(int id) => Actors.GetValueOrDefault(id);
-    }
-
-    public sealed class Actor { public string Name; public bool IsPlayer; }
-    public static class Field
-    {
-        public static string LookupValue(Dictionary<string, string> fields, string key) => fields.GetValueOrDefault(key);
-    }
-    public static class DialogueManager
-    {
-        public static DialogueDatabase masterDatabase;
-    }
+}
+public static partial class VeinsRuntimeManager
+{
+    public static FlowRunner _runner;
+    public static Dictionary<string, FlowNodeData> AllNodes;
 }

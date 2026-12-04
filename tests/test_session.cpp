@@ -263,7 +263,8 @@ void fixtureIntegration(const std::string& path) {
     const std::string raw((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     auto doc = rizia::Document::parse(raw);
     rizia::EditSession source(doc), imported(doc);
-    const std::string budgetKey = doc.story == "StoryPack_Main" ? "BaseGame.GovernmentBudget" : kBudget;
+    const std::string budgetKey = doc.story == rizia::kNeutralLensStory ? "MediaStory.TV_Budget" :
+                                  doc.story == "StoryPack_Main" ? "BaseGame.GovernmentBudget" : kBudget;
     const auto* budget = doc.find(budgetKey);
     check(budget && !budget->is_bool, "Integration fixture has budget");
     const auto replacement = budget->value == "999" ? "998" : "999";
@@ -305,6 +306,25 @@ void patchStories() {
         rejects([&] { rizia::parsePatch(text, "StoryPack_Main"); }, "Unbound, mixed or malformed Main patch rejected");
     rejects([&] { mainSession.applyBatch({{kBudget, "5"}}); }, "Main session rejects foreign-story fields");
 }
+void neutralLensPatches() {
+    const std::string story = rizia::kNeutralLensStory;
+    const rizia::ChangeMap changes{{"MediaStory.Ilias_Stress", "5"}, {"MediaStorySetup.CurrentTurn", "3"},
+        {"MediaStoryIsolated.AfterHours_Manos_LeftEarly", "true"}, {"MediaStoryUI.Compass_Player_X", "-2"},
+        {"MediaStorySupport.Codex_Characters_Business_LoukasArvos", "false"}};
+    const auto patch = rizia::serializePatch(changes, story);
+    check(patch.rfind("# SuzerainPatch 1 StoryPack_Stories_NeutralLens\n", 0) == 0 &&
+          rizia::parsePatch(patch, story) == changes, "DLC patch binds its story and round-trips every editable namespace");
+    for (const auto other : {"StoryPack_Main", "StoryPack_Rizia"}) {
+        rejects([&] { rizia::parsePatch(patch, other); }, "Other campaigns reject DLC patches");
+        rejects([&] { rizia::parsePatch(rizia::serializePatch({}, other), story); }, "DLC rejects patches from other campaigns");
+    }
+    rejects([&] { rizia::parsePatch("# RiziaPatch 1\n", story); }, "DLC cannot import legacy Rizia patches");
+    for (const auto field : {"BaseGame.Budget", "RiziaDLC.Resources_Budget", "MediaStoryFake.Flag", "MediaStorySetup."}) {
+        rejects([&] { rizia::serializePatch({{field, "1"}}, story); }, "DLC patch serialization rejects foreign fields");
+        rejects([&] { rizia::parsePatch(rizia::serializePatch({}, story) + field + "=1\n", story); },
+                "DLC import rejects foreign fields even with the correct story header");
+    }
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -315,6 +335,7 @@ int main(int argc, char** argv) {
         maliciousPatches();
         patchLimits();
         patchStories();
+        neutralLensPatches();
         if (argc > 1) fixtureIntegration(argv[1]);
         std::cout << "PASS: " << checks << " session/patch checks\n";
         return 0;

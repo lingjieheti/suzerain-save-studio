@@ -37,6 +37,10 @@ inline bool install(const fs::path& source, const fs::path& gameExe) {
         !fs::is_regular_file(host / L"interop" / L"Assembly-CSharp.dll"))
         throw WinFailure(text(L"请选择已配置 BepInEx 6 IL2CPP、且已完成首次启动的 Suzerain 游戏。",
                               L"Choose a Suzerain installation that has already run with BepInEx 6 IL2CPP."));
+    if (!fs::is_regular_file(host / L"interop" / L"VeinsRuntime.dll") ||
+        !fs::is_regular_file(host / L"interop" / L"Suzerain.Data.dll"))
+        throw WinFailure(text(L"此插件需要 Suzerain 4.0 的运行库。请按《实时面板.md》的说明生成新版 BepInEx 绑定后重试。",
+                              L"This plugin needs Suzerain 4.0 interop assemblies. Follow the setup steps in the bundled live panel guide."));
     const auto payload = readFile(source);
     const auto folder = host / L"plugins" / L"SuzerainSaveStudio";
     const auto target = folder / pluginName;

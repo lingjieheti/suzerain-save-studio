@@ -11,6 +11,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -18,13 +19,28 @@
 
 namespace rizia {
 
-inline bool isSupportedStory(const std::string& story) {
-    return story == "StoryPack_Rizia" || story == "StoryPack_Main";
-}
+inline constexpr char kNeutralLensStory[] = "StoryPack_Stories_NeutralLens";
+
+// Primary gameplay namespace. Membership checks must also handle secondary namespaces.
 inline std::string fieldPrefix(const std::string& story) {
     if (story == "StoryPack_Rizia") return "RiziaDLC.";
     if (story == "StoryPack_Main") return "BaseGame.";
+    if (story == kNeutralLensStory) return "MediaStory.";
     return {};
+}
+inline bool isSupportedStory(const std::string& story) {
+    return !fieldPrefix(story).empty();
+}
+inline bool keyBelongsToStory(std::string_view key, const std::string& story) {
+    const auto dot = key.find('.');
+    if (dot == std::string_view::npos || dot + 1 == key.size()) return false;
+    const auto name = key.substr(0, dot);
+    if (story == kNeutralLensStory) {
+        return name == "MediaStory" || name == "MediaStoryIsolated" || name == "MediaStorySetup" ||
+               name == "MediaStoryText" || name == "MediaStoryUI" || name == "MediaStorySupport";
+    }
+    return (story == "StoryPack_Main" && name == "BaseGame") ||
+           (story == "StoryPack_Rizia" && name == "RiziaDLC");
 }
 
 struct Field {
@@ -538,7 +554,6 @@ class LuaReader {
 public:
     LuaReader(const std::string& s, StringSpan span, Document& doc) : lex_(s, span), doc_(doc) {}
     void read() {
-        const auto prefix = fieldPrefix(doc_.story);
         Token name = lex_.next();
         if (name.kind != TokenKind::Identifier || name.text != "Variable")
             fail("Unsupported variables container (expected Variable table)");
@@ -572,8 +587,7 @@ public:
             }
             Token value = readValue();
             bool isBool = value.kind == TokenKind::Identifier && (value.text == "true" || value.text == "false");
-            if (haveKey && !prefix.empty() && key.size() > prefix.size() && key.compare(0, prefix.size(), prefix) == 0 &&
-                (value.kind == TokenKind::Number || isBool)) {
+            if (haveKey && (value.kind == TokenKind::Number || isBool) && keyBelongsToStory(key, doc_.story)) {
                 doc_.fields.push_back(Field{key, value.text, isBool, value.start, value.end});
             }
             Token delimiter = lex_.next();
@@ -675,16 +689,21 @@ inline const Field* Document::find(const std::string& key) const {
 inline std::size_t Document::planEdits(const std::map<std::string, std::string>& changes,
                                        std::vector<Patch>* patches) const {
     if (!isSupportedStory(story)) detail::fail("Saving is blocked: unsupported story pack");
-    const auto prefix = fieldPrefix(story);
     std::uint64_t resultingSize = original.size();
     for (const auto& change : changes) {
         const Field* field = find(change.first);
-        if (!field || field->key.compare(0, prefix.size(), prefix) != 0)
+        if (!field || !keyBelongsToStory(field->key, story))
             detail::failField(change.first, "Unknown, foreign-story or non-editable field");
         if (field->is_bool) {
             if (change.second != "true" && change.second != "false")
                 detail::failField(change.first, "Boolean fields accept only true or false");
-        } else detail::validateNumber(change.first, change.second);
+        } else {
+            detail::validateNumber(change.first, change.second);
+            // All numeric Neutral Lens variables in the 4.0 story database are integers.
+            if (story == kNeutralLensStory && change.second != field->value &&
+                change.second.find_first_of(".eE") != std::string::npos)
+                detail::failField(change.first, "Enter a whole number for this field");
+        }
         if (field->start > field->end || field->end > original.size())
             detail::fail("Invalid original-file field span");
         if (change.second == field->value) continue;

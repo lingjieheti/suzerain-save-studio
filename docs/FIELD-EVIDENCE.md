@@ -1,5 +1,13 @@
 # Field catalog evidence — 0.10.0
 
+## The Neutral Lens in 4.0.0
+
+The installed Windows Steam build 27088448 identifies the campaign as `StoryPack_Stories_NeutralLens`. Its story definition lists six variable sets: `MediaStory`, `MediaStoryIsolated`, `MediaStorySetup`, `MediaStoryText`, `MediaStoryUI` and `MediaStorySupport`. The installed variable catalog contains 353 integers, 3,768 booleans and three strings across these sets. The editor exposes numeric and boolean fields present in the save. It preserves strings, unrecognized namespaces and data belonging to other campaigns.
+
+The HUD definitions bind personal wealth to `MediaStory.Ilias_PersonalWealth`, TV budget to `MediaStory.TV_Budget` and portrait stress to `MediaStory.Ilias_Stress`. The default ranges are 0–12, 0–15 and 0–36 respectively. The shortcuts and live controls read the applicable bounds from the active save or campaign. `MediaStory.TV_Rating` holds the audience score. The HUD displays the derived `MediaStory.TV_Rating_Indicator`. [Torpor Games’ 4.0 release notes](https://store.steampowered.com/news/app/1207650/view/699909037811040403)
+
+## Sordland and Rizia evidence
+
 Read-only local inspection on 2026-10-30: 15 StoryPack_Main and 6 StoryPack_Rizia JSON save files. Main: 15 files at 3.1.0.1.175. Rizia: 4 files at 3.1.0.1.175 and 2 files at 3.1.0.1.137. No private saves, campaign names, paths, or field values are included here.
 
 The identifiers and number/boolean types below were observed in the top-level `variables` Lua data. A second read-only audit using the application parser checked all curated keys against all saves of the matching story: 1,143 presence/type checks, zero missing keys and zero type mismatches. These observations establish field presence and type, not legal ranges or complete gameplay effects. Labels preserve the original identifier where semantics are uncertain. Descriptions do not claim that a scalar change coordinates event flags, policies, or other dependent fields.

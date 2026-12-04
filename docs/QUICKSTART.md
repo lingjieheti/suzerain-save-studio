@@ -2,9 +2,11 @@
 
 ## 第一次使用
 
-1. 把 ZIP 解压到一个文件夹，双击 `SuzerainSaveStudio.exe`。选档窗口打开后可直接输入文件名、战役或回合，扫描完成时会显示匹配结果。想先试试，可以在启动窗口点“索德兰示例”或“里奇亚示例”。
+1. 把 ZIP 解压到一个文件夹，双击 `SuzerainSaveStudio.exe`。选档窗口打开后可直接输入文件名、战役或回合，扫描完成时会显示匹配结果。想先试试，可以在启动窗口选择索德兰、里奇亚或 The Neutral Lens 示例。
 2. 使用自己的存档时，先在游戏里保存并退出。可在选档窗口输入“里奇亚 自动 第3回合”，也可输入“修改时间”列的日期或时分，例如 `18:45`。选中后核对文件名。按 **Ctrl+L** 重开选档器会选中当前文件。临时搜索其他回合后，按 **Esc** 清除搜索，就能回到之前选中的存档。在结果中主动选择另一份文件后，选档器会记住新选择。「打开」使用窗口底部显示的文件。在索德兰的“经济”或“高级字段”中，搜 `GB` 找政府预算，搜 `PW` 找私人资产。也可以粘贴攻略里的字段赋值来查找，例如 `["BaseGame.GovernmentBudget"]=20`。搜索只定位字段。
 3. 搜到字段后，按 **↓** 进入结果列表，用方向键选中一项，再按 **Enter**。数字会全选，可以直接输入新值并按 **Enter** 加入待保存项。对于“是／否”字段，焦点会落在当前选项。按 **Ctrl+S** 进入待修改列表，用 **↑ / ↓** 逐项对照原值和新值，核对完再选择“保存到原档”或“另存为”。回到游戏主菜单，手动读取刚才保存的文件。
+
+玩 **The Neutral Lens** 时，在选档器搜索“中立镜头”。打开存档后，在「资金与压力」可编辑个人财富、电视台预算、压力，或直接将预算调至存档上限、将压力降至下限。在「收视与节目」可修改收视率。按 **Ctrl+S** 核对变更并保存。
 
 点放大镜即可输入。编辑器的空搜索框在宽度足够时会显示 **Ctrl+F**。例如用葡语界面输入 `orcamento`，可找到两个示例战役各自的三项预算字段。查索德兰的个人财富可输入 `patrimonio pessoal`。选档器里的战役名和文件名也支持这种拼法。
 
@@ -46,6 +48,8 @@
 
 ## English quick start
 
+For **The Neutral Lens**, open a discovered save or the third built-in sample. Edit personal wealth, TV budget and stress, or set the budget to its saved maximum and stress to its saved minimum. Review changes with **Ctrl+S**. The audience rating, relationships and editorial scores have their own pages.
+
 Click the magnifier to type in either search field. In the editor, **Ctrl+F** focuses search and **↓** takes you to the results. If you change a draft back to the current field value, any previous Redo action becomes available again.
 
 Common Latin accents are optional in field, campaign and filename searches. In the Portuguese interface, try `orcamento` for budget fields or `patrimonio pessoal` for Sordland's personal wealth. When pasting a guide assignment, use the original game key.
@@ -58,7 +62,7 @@ Open **Appearance** in the picker or editor. Choose a theme, then **Clear**, **F
 
 Open **Support the author** in the save picker or editor sidebar. Scan the appreciation code with WeChat to tip the author, or choose PayPal or USDT. For USDT, use the TRON (TRC20) network.
 
-1. Extract the ZIP and open `SuzerainSaveStudio.exe`. Pick a Sordland or Rizia sample to try the editor.
+1. Extract the ZIP and open `SuzerainSaveStudio.exe`. Pick the Sordland, Rizia or The Neutral Lens sample to try the editor.
 2. To edit your own campaign, save and quit the game first. Try `Rizia auto turn 3` in the picker. To find a save by its local modification time, enter a date or a time such as `18:45` from the **Modified** column. Check the file name before opening. Press **Ctrl+L** while editing to reopen the picker with the current file selected by its full path. If a filter hides that file, the newest match is highlighted. Clear the filter to return to your earlier selection. Choosing another row updates that selection. Open uses the path shown at the bottom. In Sordland’s **Economy** or **Advanced** tab, search for `GB` to find government budget or `PW` to find personal wealth. You can also paste a guide entry such as `["BaseGame.GovernmentBudget"]=20` to locate the field.
 3. From search, press **↓** to enter the results. Select a field with the arrow keys and press **Enter**. For a number, type over the selected value and press **Enter** to stage it. For a yes/no field, focus moves to the current choice. Press **Ctrl+S** to focus the change list. Use **Up / Down** to compare the original and proposed values, then choose **Save to original** or **Save as**. Return to the game's main menu and load the file you just saved.
 

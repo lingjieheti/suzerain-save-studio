@@ -113,6 +113,19 @@ int main(int argc,char** argv){
         const auto restoreBackup=atomicSave(mainPath,readFile(mainBackup),&mainNew);
         check(readFile(mainPath)==mainOld&&readFile(restoreBackup)==mainNew,"Restore or pre-restore backup not exact");
         check(readFile(mainBackup)==mainOld,"Restore mutated source backup");
+        const auto lensOld=demo::bytes(demo::neutralLens);
+        const auto lensNew=rizia::Document::parse(lensOld).render({{"MediaStory.Ilias_Stress","7"}});
+        const auto lensPath=root/"neutral-lens.json";
+        atomicSave(lensPath,lensOld,nullptr);
+        const auto lensBackup=atomicSave(lensPath,lensNew,&lensOld);
+        check(readFile(lensPath)==lensNew && readFile(lensBackup)==lensOld,"DLC save and backup preserve exact bytes");
+        rejects([&]{atomicSave(riziaPath,lensOld,&riziaNew);},"DLC overwrote Rizia");
+        rejects([&]{atomicSave(lensPath,mainOld,&lensNew);},"Restored Main over DLC");
+        rejects([&]{atomicSave(mainPath,readFile(lensBackup),&mainOld);},"Restored DLC over Main");
+        check(readFile(mainPath)==mainOld && readFile(riziaPath)==riziaNew && readFile(lensPath)==lensNew,
+              "Rejected cross-campaign writes preserve all three slots");
+        const auto lensRestore=atomicSave(lensPath,readFile(lensBackup),&lensNew);
+        check(readFile(lensPath)==lensOld && readFile(lensRestore)==lensNew,"DLC restores its own backup");
         auto external=mainOld+"\n";write(mainPath,external);
         rejects([&]{atomicSave(mainPath,mainNew,&mainOld);},"Externally changed file accepted");
         check(readFile(mainPath)==external,"Conflict overwrote external change");
@@ -168,6 +181,8 @@ int main(int argc,char** argv){
         fs::create_directories(host/"core");fs::create_directories(host/"interop");
         write(gameFolder/"GameAssembly.dll","fixture");write(host/"core"/"BepInEx.Unity.IL2CPP.dll","fixture");
         write(host/"interop"/"Assembly-CSharp.dll","fixture");
+          rejects([&]{live_setup::install(payload,gameExe);},"Setup accepted pre-4.0 game bindings");
+          write(host/"interop"/"VeinsRuntime.dll","fixture");write(host/"interop"/"Suzerain.Data.dll","fixture");
         check(live_setup::install(payload,gameExe)&&readFile(installed)==readFile(payload),"Plugin installation");
         check(!live_setup::install(payload,gameExe),"Setup should recognize an identical installation");
         write(installed,"older user-controlled plugin");

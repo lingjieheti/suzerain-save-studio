@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using PixelCrushers.DialogueSystem;
 using SuzerainSaveStudio.Live;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -55,14 +54,18 @@ internal static class Program
 
     private static bool Hidden => GUI.Labels.Count == 0 && GUI.Fills.Count == 0;
     private static GameObject Child(GameObject owner, params Component[] parts) => new(parts) { Parent = owner };
-    private static Response Response(int id, int change) => new() { destinationEntry = new DialogueEntry {
-        Pointer = new IntPtr(id), conversationID = id, userScript = $"Variable['{Budget}'] = Variable['{Budget}'] + {change}" } };
+    private static string Response(int id, int change)
+    {
+        var nodeId = id.ToString();
+        ChoicePath.Scripts[nodeId] = $"{Budget} += {change};";
+        return nodeId;
+    }
     private static InstructionData Instruction(string key, int change) => new() { Instruction = $"{key} += {change};" };
 
     private static void TestDialogue()
     {
         EventSystem.current.currentInputModule = Input;
-        var template = new TemplateConversationResponse { response = Response(1, 2) };
+        var template = new TemplateConversationResponse { id = Response(1, 2) };
         var row = new GameObject(template, template.responseButton);
         var label = Child(row);
         Frame(label, enabled: false);
@@ -84,15 +87,15 @@ internal static class Program
         Check(Hidden, "Another tap hides the same choice");
         Tap(label, key: KeyCode.RightControl);
         Check(Shows("Choice effects", "Government budget +2"), "A right Ctrl tap can reveal a choice");
-        template.response = Response(2, 3);
+        template.id = Response(2, 3);
         Frame(label);
         Check(Hidden, "A pooled button hides the preview when it binds a new dialogue entry");
         Tap(label);
         Check(Shows("Choice effects", "Government budget +3"), "The next tap reads the rebound entry");
-        template.response.enabled = false;
+        template.responseButton.Interactable = false;
         Frame(label);
         Check(Hidden, "Disabling the bound story response invalidates cached effects");
-        template.response.enabled = true;
+        template.responseButton.Interactable = true;
         Frame(label);
         Check(Hidden, "Re-enabling the same response does not revive its preview");
         Tap(label, chinese: true);
@@ -145,58 +148,20 @@ internal static class Program
         Tap(label);
         Frame(label, x: -1);
         Check(Hidden, "Outside the game window there is no preview");
-        template.response = null;
+        template.id = null;
         Tap(label);
         Check(Shows("Choice effects", "Direct effects unavailable"), "An unbound response never reuses a previous effect");
-        template.response = Response(8, 1);
-        template.response.destinationEntry.userScript = "";
+        template.id = Response(8, 1);
+        ChoicePath.Scripts[template.id] = "";
         Tap(label);
         Check(Shows("Choice effects", "Direct effects unavailable"), "A bound choice with unknown effects still responds to Ctrl");
 
-        var standard = new StandardUIResponseButton { response = Response(3, 6) };
-        var standardRow = new GameObject(standard);
-        Tap(Child(standardRow));
-        Check(Shows("Choice effects", "Government budget +6"), "Standard Dialogue UI resolves the actual prologue choice");
-        Check(!ChoicePath.ReadPrologue, "Ordinary dialogue uses strict traversal");
-        var reader = new PrologueEpiloguePanel { State = PrologueEpiloguePanel.PrologueEpilogueState.Prologue };
-        standardRow.Parent = new GameObject(reader);
-        Tap(standardRow);
-        Check(ChoicePath.ReadPrologue, "Only the prologue reader opts into its automatic narration");
-        reader.State = PrologueEpiloguePanel.PrologueEpilogueState.Epilogue;
-        Tap(standardRow);
-        Check(!ChoicePath.ReadPrologue, "The epilogue returns to strict traversal even with the same entry");
-        standard.isVisible = false;
-        Tap(standardRow);
-        Check(Hidden, "Standard UI transition cannot leave an invisible response preview");
-        var classic = new UnityUIResponseButton { response = Response(4, 9) };
-        Tap(new GameObject(classic));
-        Check(Shows("Choice effects", "Government budget +9"), "Classic Dialogue UI resolves its own response");
-
-        var database = DialogueManager.masterDatabase;
-        template.response = Response(5, 1);
-        database.Conversations[5] = new Conversation { Title = "Sordland/Prologue" };
+        template.id = Response(3, 6);
         Tap(label);
-        Check(ChoicePath.ReadPrologue, "Detached native response recognizes the bound Sordland prologue");
-        var epilogue = new GameObject(reader);
-        row.Parent = epilogue;
-        Tap(label);
-        Check(!ChoicePath.ReadPrologue, "Active epilogue state takes precedence over detached matching");
-        reader.State = PrologueEpiloguePanel.PrologueEpilogueState.Prologue;
-        Tap(label);
-        Check(ChoicePath.ReadPrologue, "Native response inside the reading panel uses prologue traversal");
-        database.Conversations[4] = new Conversation { Title = "Rizia/Prologue" };
-        Tap(new GameObject(classic));
-        Check(ChoicePath.ReadPrologue, "Detached classic response recognizes the bound Rizia prologue");
-        standard.isVisible = true;
-        standardRow.Parent = null;
-        database.Conversations[3] = new Conversation { Title = "Rizia/Prologue" };
-        Tap(standardRow);
-        Check(ChoicePath.ReadPrologue, "Detached Standard UI also recognizes the bound prologue");
-        template.response = Response(6, 1);
-        row.Parent = null;
-        database.Conversations[6] = new Conversation { Title = "Sordland/Prologue_Recollection" };
-        Tap(label);
-        Check(!ChoicePath.ReadPrologue, "An unrelated conversation sharing part of its title remains strict");
+        Check(Shows("Choice effects", "Government budget +6"), "A new bound node has its own effects");
+        ChoicePath.CurrentMenu = new IntPtr(2);
+        Frame(label);
+        Check(Hidden, "A replacement Veins menu invalidates a pooled button with the same node ID");
     }
 
     private static void TestTapIsolation()

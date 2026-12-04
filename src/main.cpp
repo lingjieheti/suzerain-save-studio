@@ -176,10 +176,20 @@ fs::path atomicSave(const fs::path& target,const std::string& output,const std::
 #include "field_catalog.hpp"
 std::string activeStory="StoryPack_Rizia";
 bool isBase(){return activeStory=="StoryPack_Main";}
-const std::vector<Def>& currentDefs(){return isBase()?baseDefs:riziaDefs;}
+bool isRizia(){return activeStory=="StoryPack_Rizia";}
+bool isNeutralLens(){return activeStory==rizia::kNeutralLensStory;}
+const std::vector<Def>& currentDefs(){
+    if(isNeutralLens())return neutralLensDefs;
+    return isBase()?baseDefs:riziaDefs;
+}
 const Def* definition(const std::string&k){for(const auto&d:currentDefs())if(k==d.key)return &d;return nullptr;}
 std::wstring label(const std::string&k){auto*d=definition(k);if(d)return tr(d->label);if(i18n::language<=1){auto caption=advancedZhLabel(k);return i18n::language==1?i18n::traditional(caption):caption;}return wide(k.substr(k.find('.')+1));}
-std::wstring campaignLabel(const std::string&story){return tr(story=="StoryPack_Main"?L"Sordland":L"Rizia");}
+std::wstring campaignLabel(const std::string& story){
+    if(story=="StoryPack_Main")return tr(L"Sordland");
+    if(story=="StoryPack_Rizia")return tr(L"Rizia");
+    if(story==rizia::kNeutralLensStory)return L"The Neutral Lens";
+    return wide(story);
+}
 int localizedMessageBox(HWND owner,const std::wstring& text,UINT flags){return MessageBoxW(owner,tr(text).c_str(),APP_TITLE,flags);}
 
 #include "live_setup.hpp"
