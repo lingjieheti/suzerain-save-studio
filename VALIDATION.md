@@ -1,4 +1,14 @@
-# v0.25.0 Preview — Windows validation
+# v0.25.1 Preview — Windows validation
+
+## Finding and editing a Neutral Lens save
+
+We opened the published v0.25.0 Windows editor with synthetic saves from three campaigns that shared a campaign name. The picker found the DLC autosave by its full story name and returned zero matches for `TNL`. In a second fixture the stored bounds for wealth, TV budget and stress were 1–23, 2–26 and 4–47. The previous inspector described the default ranges of 0–12, 0–15 and 0–36.
+
+The v0.25.1 editor tests cover combined campaign, slot and turn searches, bounds changed in the current editing session, one-sided and inconsistent bounds, and out-of-range drafts. The release archive carries the v0.25.0 live plugin. This week's tests use synthetic saves and cover the desktop workflow.
+
+In the packaged Windows editor we entered a TV budget of 28 in a save with limits of 4–27. A hint appeared and cleared when we entered 23. We then staged a new upper limit of 32 in Advanced fields. The inspector showed 4–32 and the budget shortcut used 32. On the same source, 256 picker and resource checks covered all four themes in Chinese and English at 1200 × 790 and 680 × 485 DIP. In the narrow layout, the longest tested signed range wrapped above the input and left the Apply button accessible.
+
+## v0.25.0 — The Neutral Lens and Suzerain 4.0
 
 Suzerain 4.0.0, Steam build 27088448, provided the story definition, variable types and HUD mappings for The Neutral Lens. The installed game's save writer serializes the top-level `variables` string as a Lua `Variable` table. Its source data and generated game assemblies stay outside the distribution.
 

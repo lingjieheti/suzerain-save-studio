@@ -6,7 +6,7 @@
 2. 使用自己的存档时，先在游戏里保存并退出。可在选档窗口输入“里奇亚 自动 第3回合”，也可输入“修改时间”列的日期或时分，例如 `18:45`。选中后核对文件名。按 **Ctrl+L** 重开选档器会选中当前文件。临时搜索其他回合后，按 **Esc** 清除搜索，就能回到之前选中的存档。在结果中主动选择另一份文件后，选档器会记住新选择。「打开」使用窗口底部显示的文件。在索德兰的“经济”或“高级字段”中，搜 `GB` 找政府预算，搜 `PW` 找私人资产。也可以粘贴攻略里的字段赋值来查找，例如 `["BaseGame.GovernmentBudget"]=20`。搜索只定位字段。
 3. 搜到字段后，按 **↓** 进入结果列表，用方向键选中一项，再按 **Enter**。数字会全选，可以直接输入新值并按 **Enter** 加入待保存项。对于“是／否”字段，焦点会落在当前选项。按 **Ctrl+S** 进入待修改列表，用 **↑ / ↓** 逐项对照原值和新值，核对完再选择“保存到原档”或“另存为”。回到游戏主菜单，手动读取刚才保存的文件。
 
-玩 **The Neutral Lens** 时，在选档器搜索“中立镜头”。打开存档后，在「资金与压力」可编辑个人财富、电视台预算、压力，或直接将预算调至存档上限、将压力降至下限。在「收视与节目」可修改收视率。按 **Ctrl+S** 核对变更并保存。
+玩 **The Neutral Lens** 时，在选档器搜索“中立镜头”或 `TNL`。输入 `TNL turn 3` 可以再按回合筛选。打开「资金与压力」，选中个人财富、电视台预算或压力，输入框旁会显示存档中可读取的上下限。也可以将预算调至存档上限，或将压力降至下限。在「收视与节目」可修改收视率。按 **Ctrl+S** 核对变更并保存。
 
 点放大镜即可输入。编辑器的空搜索框在宽度足够时会显示 **Ctrl+F**。例如用葡语界面输入 `orcamento`，可找到两个示例战役各自的三项预算字段。查索德兰的个人财富可输入 `patrimonio pessoal`。选档器里的战役名和文件名也支持这种拼法。
 
@@ -48,7 +48,7 @@
 
 ## English quick start
 
-For **The Neutral Lens**, open a discovered save or the third built-in sample. Edit personal wealth, TV budget and stress, or set the budget to its saved maximum and stress to its saved minimum. Review changes with **Ctrl+S**. The audience rating, relationships and editorial scores have their own pages.
+For **The Neutral Lens**, search for `TNL` in the save picker. Add a turn or slot name to narrow the list, for example `TNL turn 3` or `TNL Autosave`. Open a save or the third built-in sample. Select personal wealth, TV budget or stress to see the limits recorded in that save beside the input. The two shortcuts set the budget to its maximum or stress to its minimum. Review changes with **Ctrl+S**. The audience rating, relationships and editorial scores have their own pages.
 
 Click the magnifier to type in either search field. In the editor, **Ctrl+F** focuses search and **↓** takes you to the results. If you change a draft back to the current field value, any previous Redo action becomes available again.
 

@@ -240,6 +240,56 @@ void testNeutralLens(){
     check(!IsWindowEnabled(ctl(PRESET99)) && !IsWindowEnabled(ctl(PRESET999)),"Missing DLC bounds disable their presets");
     preset(99);preset(999);
     check(pending().empty(),"DLC presets cannot materialize a missing field");
+    selectRow(lensBudget);
+    check(textOf(g.valueLabel).find(L"—")!=std::wstring::npos &&
+          textOf(g.desc).find(L"存档未提供可用的 HUD 范围。")!=std::wstring::npos,
+          "Missing limits have an explicit explanation and no invented defaults");
+
+    const std::string custom=R"({"currentStoryPack":"StoryPack_Stories_NeutralLens","variables":"Variable={['MediaStory.TV_Budget']=16,['MediaStory.TV_Budget_Min']=3,['MediaStory.TV_Budget_Max']=15,['MediaStory.Ilias_PersonalWealth']=5,['MediaStory.Ilias_PersonalWealth_Max']=21,['MediaStory.Ilias_Stress']=9,['MediaStory.Ilias_Stress_Min']=4}"})";
+    loadDocumentBytes(custom,{},0);
+    selectRow(lensBudget);
+    check(textOf(g.valueLabel).find(L"3 – 15")!=std::wstring::npos &&
+          textOf(g.desc).find(L"此数值超出了当前 HUD 范围。")!=std::wstring::npos,
+          "An already out-of-range TV budget displays the actual limits without editing the file");
+    SetWindowTextW(g.edit,L"12");
+    check(textOf(g.desc).find(L"超出")==std::wstring::npos,"The hint clears when an in-range draft is entered");
+    SetWindowTextW(g.edit,L"30");
+    check(textOf(g.desc).find(L"超出")!=std::wstring::npos && applyInput(),
+          "The hint follows an out-of-range draft without blocking the edit");
+    navigate(4);selectRow("MediaStory.TV_Budget_Max");
+    SetWindowTextW(g.edit,L"35");check(applyInput(),"Stage a custom budget maximum");
+    selectRow(lensBudget);
+    check(textOf(g.valueLabel).find(L"3 – 35")!=std::wstring::npos &&
+          textOf(g.desc).find(L"超出")==std::wstring::npos &&
+          textOf(g.desc).find(L"待保存")!=std::wstring::npos && textOf(g.desc).find(wide(lensBudget))!=std::wstring::npos,
+          "Advanced editor explains pending limits, preserves raw key, and accepts the new range");
+    preset(99);
+    check(effective(lensBudget)=="35" && g.doc->original==custom,"Budget preset uses the same staged maximum as the inspector");
+    selectRow(lensStress);
+    check(textOf(g.valueLabel).find(L"≥ 4")!=std::wstring::npos && IsWindowEnabled(ctl(PRESET999)),
+          "Only the known stress floor appears and its preset remains available");
+    for(int lang=0;lang<11;++lang){
+        i18n::setLanguage(lang);
+        selectRow(lensBudget);selectRow(lensWealth);
+        check(textOf(g.valueLabel)==tr(L"新值")+L"  ·  "+tr(L"范围")+L" ≤ 21",
+              "All languages show the actual single-sided wealth range beside the input");
+    }
+    i18n::setLanguage(0);
+    const std::string invalid=R"({"currentStoryPack":"StoryPack_Stories_NeutralLens","variables":"Variable={['MediaStory.TV_Budget']=5,['MediaStory.TV_Budget_Min']=12,['MediaStory.TV_Budget_Max']=9,['MediaStory.Ilias_Stress']=4,['MediaStory.Ilias_Stress_Min']=false,['MediaStory.Ilias_Stress_Max']=6.5,['MediaStory.Ilias_PersonalWealth']=7,['MediaStory.Ilias_PersonalWealth_Min']=2,['MediaStory.Ilias_PersonalWealth_Max']=9999999999}"})";
+    loadDocumentBytes(invalid,{},0);navigate(0);selectRow(lensBudget);
+    check(!IsWindowEnabled(ctl(PRESET99)) && textOf(g.desc).find(L"下限高于上限")!=std::wstring::npos &&
+          textOf(g.valueLabel).find(L"—")!=std::wstring::npos,"Inverted limits disable the preset and do not imply a valid range");
+    selectRow(lensStress);
+    check(!IsWindowEnabled(ctl(PRESET999)) && textOf(g.valueLabel).find(L"—")!=std::wstring::npos,
+          "Boolean or fractional bounds are not advertised as integer targets");
+    selectRow(lensWealth);
+    check(textOf(g.valueLabel).find(L"≥ 2")!=std::wstring::npos,"An overflowing bound cannot hide the other valid endpoint");
+    preset(99);preset(999);
+    check(pending().empty() && g.doc->original==invalid,"Unavailable presets leave drafts, source and history alone");
+    navigate(4); selectRow("MediaStory.TV_Budget_Min");
+    SetWindowTextW(g.edit,L"6");check(applyInput(),"Repair an inverted range in the advanced editor");
+    selectRow(lensBudget);check(IsWindowEnabled(ctl(PRESET99)) && textOf(g.valueLabel).find(L"6 – 9")!=std::wstring::npos,
+                               "Repairing the range immediately restores the preset");
     i18n::setLanguage(language);
 }
 
@@ -304,6 +354,23 @@ void testSaveQueries() {
     snapshot.campaignName=u8"Май ガイド";
     check(matches(L"Май ガイド") && !matches(L"Маи") && !matches(L"カイド"),
           "Latin accent handling keeps Cyrillic breve and Japanese voicing distinct");
+    snapshot.story=rizia::kNeutralLensStory;
+    snapshot.path=L"Autosave_Morning.json";
+    snapshot.campaignName="Morning";
+    snapshot.turn="3";
+    check(matches(L"TNL") && matches(L"tnl") && matches(L"tNl Autosave turn 3"),
+          "Find a Neutral Lens save by its campaign abbreviation, slot and turn");
+    check(!matches(L"TNL ManualSave") && !matches(L"TNL turn 4"),
+          "The Neutral Lens abbreviation keeps slot and turn filters active");
+    for(const auto* story:{"StoryPack_Main","StoryPack_Rizia"}){
+        snapshot.story=story;
+        check(!matches(L"TNL"),"Other campaigns with the same filename do not acquire the Neutral Lens alias");
+    }
+    snapshot.campaignName="TNL practice";
+    check(matches(L"TNL"),"An explicit campaign name remains searchable in another story");
+    snapshot.campaignName="Morning";
+    snapshot.path=L"ManualSave_TNL.json";
+    check(matches(L"TNL"),"An explicit filename remains searchable in another story");
     i18n::setLanguage(language);
 }
 

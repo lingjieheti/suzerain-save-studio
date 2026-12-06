@@ -20,6 +20,15 @@ int searchWidth(const WorkspaceGeometry& a) {
     return a.list - pendingFilterWidth() - 6 - (g.tab==4 ? (compact ? 153 : 213) : 0);
 }
 int inspectorPad(const WorkspaceGeometry& a) { return a.inspector < 218 ? 9 : 18; }
+int valueLabelHeight(const WorkspaceGeometry& a){
+    const auto caption=textOf(g.valueLabel);
+    RECT bounds{0,0,px(a.inspector-2*inspectorPad(a)),0};
+    auto dc=GetDC(g.valueLabel);
+    auto old=SelectObject(dc,g.small);
+    DrawTextW(dc,caption.c_str(),static_cast<int>(caption.size()),&bounds,DT_CALCRECT|DT_WORDBREAK|DT_NOPREFIX);
+    SelectObject(dc,old);ReleaseDC(g.valueLabel,dc);
+    return std::max(20,static_cast<int>((bounds.bottom*96+g.dpi-1)/g.dpi));
+}
 
 int fieldTitleHeight(const WorkspaceGeometry& a) {
     const int minimum=a.shortScreen?25:34;
@@ -33,7 +42,7 @@ int fieldTitleHeight(const WorkspaceGeometry& a) {
     const int needed=(text.bottom*96+g.dpi-1)/g.dpi;
     // Reserve the original-value row, input, actions and a readable strip
     // of scrollable notes. Very long raw field names also have a tooltip.
-    const int below=3+(a.shortScreen?27:34)+20+42+(a.shortScreen?40:47)+(g.tab==4?37:0)+(a.shortScreen?0:9);
+    const int below=3+(a.shortScreen?27:34)+valueLabelHeight(a)+42+(a.shortScreen?40:47)+(g.tab==4?37:0)+(a.shortScreen?0:9);
     const int room=a.bottom-a.toolsY-(a.shortScreen?12:19)-below-(a.shortScreen?10:16)-32;
     return std::clamp(needed,minimum,std::max(minimum,room));
 }
@@ -110,8 +119,9 @@ void layout() {
     if(edit)place(ctl(FIELD_FAVORITE),rx+rw-favoriteW,y-3,favoriteW,25);
     if (edit) {
         y += a.shortScreen ? 27 : 34;
-        place(g.valueLabel,rx,y,rw,20);
-        y += 20;
+        const int labelH=valueLabelHeight(a);
+        place(g.valueLabel,rx,y,rw,labelH);
+        y += labelH;
         place(g.edit,rx+8,y+3,rw-16,29);
         place(ctl(BOOL_FALSE),rx,y,(rw-6)/2,35);
         place(ctl(BOOL_TRUE),rx+(rw-6)/2+6,y,rw-(rw-6)/2-6,35);

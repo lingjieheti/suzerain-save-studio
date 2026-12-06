@@ -5,9 +5,9 @@
 struct Def { const char* key; const wchar_t* label; int tab; const wchar_t* help; bool nonnegative; };
 
 inline const std::vector<Def> neutralLensDefs = {
-    {"MediaStory.Ilias_PersonalWealth", L"Personal wealth", 0, L"Ilias's own money. The default HUD range is 0 to 12.", true},
-    {"MediaStory.TV_Budget", L"TV budget", 0, L"Money available to the TV department. The default HUD range is 0 to 15.", true},
-    {"MediaStory.Ilias_Stress", L"Stress", 0, L"Lower values mean less stress. The default range is 0 to 36.", true},
+    {"MediaStory.Ilias_PersonalWealth", L"Personal wealth", 0, L"Ilias's own money.", true},
+    {"MediaStory.TV_Budget", L"TV budget", 0, L"Money available to the TV department.", true},
+    {"MediaStory.Ilias_Stress", L"Stress", 0, L"Lower values mean less stress.", true},
     {"MediaStory.Father_Debt", L"Father's remaining debt", 0, L"Amount still owed on Ilias's father's gambling debt.", true},
     {"MediaStory.TV_Rating", L"Audience rating", 1, L"Audience score tracked by the show.", false},
     {"MediaStory.TV_Rating_Indicator", L"Ratings band", 1, L"HUD rating from -2 to 2. The game recalculates this after story fragments.", false},

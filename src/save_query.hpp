@@ -114,7 +114,7 @@ inline bool matchesSave(const rizia::discovery::Save& save,const SaveQuery& quer
     const wchar_t* storyAliases=L"";
     if(save.story=="StoryPack_Main")storyAliases=L"Sordland|索德兰|索德蘭";
     else if(save.story=="StoryPack_Rizia")storyAliases=L"Rizia|里奇亚|里奇亞";
-    else if(save.story==rizia::kNeutralLensStory)storyAliases=L"The Neutral Lens|中立镜头|中立鏡頭";
+    else if(save.story==rizia::kNeutralLensStory)storyAliases=L"The Neutral Lens|TNL|中立镜头|中立鏡頭";
     const auto index=field_search::fold(filename+L"|"+campaign+L"|"+campaignLabel(save.story)+L"|"+storyAliases+L"|"+alias);
     return std::all_of(query.words.begin(),query.words.end(),[&](const SaveQuery::Word& word){
         return index.find(word.folded)!=std::wstring::npos || matchesModified(save.modifiedText,word.raw);
