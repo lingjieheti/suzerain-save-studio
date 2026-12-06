@@ -6,13 +6,13 @@
 
 我以前玩《Suzerain》主要靠改存档，每次都要读两遍档，觉得有点麻烦，就给自己做了这个修改器。现在既可以改存档，也可以直接在游戏里调资源。开启选项预览后，把鼠标放在选项上，轻按一下 **Ctrl** 就能看到已知的直接效果。还有一些顺手做的小功能，欢迎大家[提提建议](https://github.com/lingjieheti/suzerain-save-studio/issues)～
 
-v0.25.0 已支持 Suzerain 4.0 新 DLC **The Neutral Lens**。在选档器输入“中立镜头”，或点第三个内置示例，可编辑电视台预算、个人财富、压力、收视率和人物关系。
+玩 **The Neutral Lens** 时，在选档器输入 `TNL turn 3` 可以找到第三回合的 DLC 存档，也可以点第三个内置示例练习。编辑个人财富、电视台预算或压力时，输入框旁会显示这份存档记录的范围。[查看预算上限的界面实拍](docs/images/neutral-lens-resource-range.png)
 
 支持 Windows 10 / 11 x64。解压后双击即可编辑存档，也可以先打开内置示例试试。
 
 在选档窗口底部或编辑器左侧点 **赞助作者**，可离线查看微信赞赏码、PayPal 和 USDT 收款码。USDT 使用 **TRON（TRC20）** 网络。
 
-**[下载 v0.25.0 Windows 完整包](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.25.0/SuzerainSaveStudio-0.25.0-Live-Preview-win-x64.zip)** · [发布说明与 SHA-256](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.25.0) · [♡ 赞助作者](SPONSOR.md)
+**[下载 v0.25.1 Windows 完整包](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.25.1/SuzerainSaveStudio-0.25.1-Live-Preview-win-x64.zip)** · [发布说明与 SHA-256](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.25.1) · [♡ 赞助作者](SPONSOR.md)
 
 ![液态玻璃外观的 Windows 编辑器，里奇亚内置示例显示预算、权威和能源](docs/images/rizia-workspace.png)
 

@@ -6,11 +6,11 @@
 inline const wchar_t* fieldZh(const wchar_t* text) {
     if (!text) return L"";
     static const std::map<std::wstring, const wchar_t*> dictionary = {
-        {L"Ilias's own money. The default HUD range is 0 to 12.", L"伊利亚斯可支配的钱，默认显示范围为 0 到 12。"},
+        {L"Ilias's own money.", L"伊利亚斯可支配的钱。"},
         {L"TV budget", L"电视台预算"},
-        {L"Money available to the TV department. The default HUD range is 0 to 15.", L"电视部门可用的经费，默认显示范围为 0 到 15。"},
+        {L"Money available to the TV department.", L"电视部门可用的经费。"},
         {L"Stress", L"压力"},
-        {L"Lower values mean less stress. The default range is 0 to 36.", L"数值越低，压力越小。默认范围为 0 到 36。"},
+        {L"Lower values mean less stress.", L"数值越低，压力越小。"},
         {L"Father's remaining debt", L"父亲剩余赌债"},
         {L"Amount still owed on Ilias's father's gambling debt.", L"伊利亚斯父亲尚未偿还的赌债金额。"},
         {L"Audience rating", L"节目收视分值"},

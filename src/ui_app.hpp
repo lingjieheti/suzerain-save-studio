@@ -5,7 +5,7 @@
 #include "field_favorites.hpp"
 #include "save_backup.hpp"
 // Native UI. File bytes and history are handled by the independent core modules.
-constexpr wchar_t APP_VERSION[] = L"0.25.0";
+constexpr wchar_t APP_VERSION[] = L"0.25.1";
 constexpr UINT reconcilePendingRowsMessage=WM_APP+3;
 constexpr UINT gridValidationMessage=WM_APP+4;
 enum { NAV_BASE=200, HISTORY_UNDO=220, HISTORY_REDO, CONFIRM_SAVE, PATCH_IMPORT,
@@ -219,22 +219,68 @@ void syncAppearance() {
         RedrawWindow(g.win,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);
     }
 }
-struct LensPreset { const char* key; const char* bound; };
-constexpr LensPreset lensPresets[]={
-    {"MediaStory.TV_Budget","MediaStory.TV_Budget_Max"},
-    {"MediaStory.Ilias_Stress","MediaStory.Ilias_Stress_Min"}
+constexpr char lensBudget[]="MediaStory.TV_Budget", lensStress[]="MediaStory.Ilias_Stress";
+constexpr char lensWealth[]="MediaStory.Ilias_PersonalWealth";
+struct LensRange {
+    std::optional<int> min, max;
+    bool reversed() const {return min && max && *min>*max;}
 };
-bool lensPresetAvailable(const LensPreset& action){
-    const auto* field=g.doc?g.doc->find(action.key):nullptr;
-    const auto* bound=g.doc?g.doc->find(action.bound):nullptr;
-    return field && !field->is_bool && bound && !bound->is_bool;
+std::optional<int> lensInteger(const std::string& text){
+    int number=0;
+    const auto end=text.data()+text.size();
+    const auto result=std::from_chars(text.data(),end,number);
+    if(result.ec!=std::errc{} || result.ptr!=end)return {};
+    return number;
+}
+LensRange lensRange(const std::string& key){
+    auto bound=[&](const char* suffix)->std::optional<int>{
+        const auto name=key+suffix;
+        const auto* field=g.doc->find(name);
+        return field && !field->is_bool?lensInteger(effective(name)):std::nullopt;
+    };
+    return {bound("_Min"),bound("_Max")};
+}
+std::optional<int> lensPresetTarget(const char* key){
+    const auto* field=g.doc?g.doc->find(key):nullptr;
+    if(!field || field->is_bool)return {};
+    const auto range=lensRange(key);
+    const auto target=field->key==lensBudget?range.max:range.min;
+    // These two common resource inputs accept nonnegative whole numbers.
+    return !range.reversed() && target && *target>=0?target:std::nullopt;
+}
+bool lensResource(const rizia::Field& field){
+    return isNeutralLens() && !field.is_bool &&
+           (field.key==lensBudget || field.key==lensWealth || field.key==lensStress);
+}
+std::wstring lensRangeText(const LensRange& range){
+    if(range.reversed())return L"—";
+    if(range.min && range.max)return std::to_wstring(*range.min)+L" – "+std::to_wstring(*range.max);
+    if(range.min)return L"≥ "+std::to_wstring(*range.min);
+    if(range.max)return L"≤ "+std::to_wstring(*range.max);
+    return L"—";
+}
+void showLensRange(const rizia::Field& field,const std::string& input){
+    const auto range=lensRange(field.key);
+    auto caption=tr(L"新值")+L"  ·  "+tr(L"范围")+L" "+lensRangeText(range);
+    if(textOf(g.valueLabel)!=caption)rawText(g.valueLabel,caption);
+    std::wstring detail;
+    const auto value=lensInteger(input);
+    if(range.reversed())detail=L"存档中的 HUD 下限高于上限。\r\n";
+    else if(!range.min && !range.max)detail=L"存档未提供可用的 HUD 范围。\r\n";
+    else if(value && ((range.min && *value<*range.min) || (range.max && *value>*range.max)))
+        detail=L"此数值超出了当前 HUD 范围。\r\n";
+    if(pending().count(field.key+"_Min") || pending().count(field.key+"_Max"))
+        detail+=L"HUD 范围包含待保存的上下限修改。\r\n";
+    detail+=definition(field.key)->help;
+    if(g.tab==4)detail+=L"\r\n\r\n"+wide(field.key);
+    if(uiText[g.desc]!=detail)setText(g.desc,detail);
 }
 void updateStatus(){
     bool loaded=bool(g.doc),any=!pending().empty()||g.editingDirty;
     for(int id:std::initializer_list<int>{PRESET99,PRESET999,SAVE,PATCH_IMPORT,AUTOCAP,RELOAD})EnableWindow(ctl(id),loaded);
     if(isNeutralLens()){
-        EnableWindow(ctl(PRESET99),lensPresetAvailable(lensPresets[0]));
-        EnableWindow(ctl(PRESET999),lensPresetAvailable(lensPresets[1]));
+        EnableWindow(ctl(PRESET99),lensPresetTarget(lensBudget).has_value());
+        EnableWindow(ctl(PRESET999),lensPresetTarget(lensStress).has_value());
     }
     const bool validReview=loaded&&g.tab==5&&g.reviewError.empty();
     const bool changed=validReview&&!g.review.empty();
@@ -269,6 +315,7 @@ void showSelected(){
     g.gridValidationError.clear();
     g.populating=true;g.editingDirty=false;
     const auto*f=g.doc?g.doc->find(g.selected):nullptr;
+    setText(g.valueLabel,L"新值");
     if(!f){setText(g.name,L"选择项目");setText(g.desc,L"");setText(g.oldValue,L"");setText(g.edit,L"");}
     else {
         setText(g.name,label(f->key));setText(g.oldValue,L"原值   "+displayValue(f->value,f->is_bool,i18n::language));
@@ -286,7 +333,8 @@ void showSelected(){
             }
         }
         if(g.tab==4)detail+=L"\r\n\r\n"+wide(f->key);
-        setText(g.desc,detail);
+        if(lensResource(*f))showLensRange(*f,effective(f->key));
+        else setText(g.desc,detail);
         if(f->is_bool)g.boolValue=effective(f->key)=="true";else setText(g.edit,wide(effective(f->key)));
     }
     bool editPage=g.tab<5,has=editPage&&f;
@@ -310,6 +358,7 @@ void updateDraftState(){
     const auto* field=g.doc?g.doc->find(g.selected):nullptr;
     if(!field || g.tab>=5)return;
     const auto input=fieldInput(*field),current=effective(field->key);
+    if(lensResource(*field))showLensRange(*field,input);
     bool changed=input!=current;
     if(changed && input.size()>1 && input.front()=='0' && input.find_first_not_of("0123456789")==std::string::npos){
         const auto* def=definition(field->key);
@@ -452,7 +501,7 @@ std::wstring fileTimeText(const fs::path&p,std::wstring stamp={}){
     return stamp.empty()?L"未知时间":formatLocalStamp(stamp);
 }
 std::array<const char*,3> campaignMetricKeys(){
-    if(isNeutralLens())return {"MediaStory.Ilias_PersonalWealth","MediaStory.TV_Budget","MediaStory.Ilias_Stress"};
+    if(isNeutralLens())return {lensWealth,lensBudget,lensStress};
     if(isRizia())return {riziaResources[0].stock,riziaResources[1].stock,riziaResources[2].stock};
     return {"BaseGame.GovernmentBudget","BaseGame.PersonalWealth","BaseGame.Economy"};
 }
@@ -638,7 +687,7 @@ void setHelp(){
         L"Ctrl+S  修改预览     Ctrl+F  搜索字段\r\n"
         L"Ctrl+R  重新载入     Ctrl+Z / Y  撤销 / 重做\r\n"
         L"Enter  应用输入\r\n\r\n"
-        L"0.25.0 Preview · Windows 10 / 11 x64\r\n"
+        L"0.25.1 Preview · Windows 10 / 11 x64\r\n"
         L"未完成游戏读档验证。";
     std::wstring crlf;for(wchar_t c:s){if(c==L'\n'&&(crlf.empty()||crlf.back()!=L'\r'))crlf+=L'\r';crlf+=c;}setText(g.helpText,crlf);SendMessageW(g.helpText,EM_SETSEL,0,0);SendMessageW(g.helpText,EM_SCROLLCARET,0,0);
 }
@@ -746,8 +795,8 @@ fs::path pickFile(bool save=false,int kind=0,HWND owner=nullptr){
 void preset(int number){
     if(!g.doc||!applyInput(false))return;std::map<std::string,std::string> batch;
     if(isNeutralLens()){
-        const auto& action=lensPresets[number==99?0:1];
-        if(lensPresetAvailable(action))batch[action.key]=effective(action.bound);
+        const char* key=number==99?lensBudget:lensStress;
+        if(const auto target=lensPresetTarget(key))batch[key]=std::to_string(*target);
     }else if(isBase()){
         std::string key=number==99?"BaseGame.GovernmentBudget":"BaseGame.PersonalWealth";
         if(g.doc->find(key)){std::ostringstream value;value<<std::setprecision(15)<<(std::stod(effective(key))+5);batch[key]=value.str();}
@@ -1124,8 +1173,10 @@ LRESULT CALLBACK windowProc(HWND w,UINT m,WPARAM wp,LPARAM lp){
                 if(!g.selected.empty())g.pages[g.tab].preferred=g.selected;
                 if(g.tab<5){
                     showSelected();
-                    RECT title{};GetClientRect(g.name,&title);
-                    if(title.bottom!=px(fieldTitleHeight(workspaceGeometry())))layout();
+                    RECT title{},valueLabel{};
+                    GetClientRect(g.name,&title);GetClientRect(g.valueLabel,&valueLabel);
+                    const auto geometry=workspaceGeometry();
+                    if(title.bottom!=px(fieldTitleHeight(geometry)) || valueLabel.bottom!=px(valueLabelHeight(geometry)))layout();
                 }else showReviewSelection();
             }
             return 0;
