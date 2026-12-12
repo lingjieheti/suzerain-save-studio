@@ -23,7 +23,7 @@ void testInterfaceIcons(){
         for(auto symbol : {Symbol::Economy,Symbol::Inventory,Symbol::People,Symbol::Globe,Symbol::Sliders,
                            Symbol::Review,Symbol::Archive,Symbol::Book,Symbol::Heart,Symbol::Reload,
                            Symbol::Folder,Symbol::Open,Symbol::Saves,Symbol::Undo,Symbol::Redo,Symbol::Search,
-                           Symbol::Crown,Symbol::Pulse,Symbol::Arrow,Symbol::Document}){
+                           Symbol::Crown,Symbol::Pulse,Symbol::Arrow,Symbol::Document,Symbol::Wallet,Symbol::Coins,Symbol::Bolt}){
             std::fill_n(image.pixels,count,0x00ffffffu);
             icons::draw(image.dc,symbol,margin,margin,size,RGB(0,0,0));
             GdiFlush();
@@ -194,6 +194,125 @@ void testSponsorDialog() {
         DestroyWindow(dialog);
     }
     i18n::setLanguage(originalLanguage);
+}
+
+void testResourceCards(){
+    const int oldLanguage=i18n::language;
+    i18n::setLanguage(0);
+    navigate(0);
+    loadDocumentBytes(demo::bytes(demo::neutralLens),{},demo::neutralLens);
+    const auto original=g.doc->original;
+    const auto card=resourceCard(1);
+    check(card.enabled && card.amount==L"4" && card.fraction && std::abs(*card.fraction-4./15.)<1e-6 &&
+          !card.outside && !card.changed && card.detail.find(L"0 – 15")!=std::wstring::npos,
+          "The Neutral Lens resource card uses its saved bounds");
+    check(textOf(ctl(RESOURCE_FIRST+1)).find(L"Ctrl+2")!=std::wstring::npos,"Cards expose the keyboard shortcut as a native button label");
+    command(RESOURCE_FIRST+1,BN_CLICKED);
+    check(g.selected==lensBudget && GetFocus()==g.edit && SendMessageW(g.edit,EM_GETSEL,0,0)==MAKELONG(0,1) &&
+          pending().empty(),"A card selects its field and focuses the whole number");
+    SetWindowTextW(g.edit,L"12");
+    check(handleEditorShortcut('2',g.edit) && g.editingDirty && pending().empty() && textOf(g.edit)==L"12",
+          "Reselecting the same resource keeps the uncommitted draft");
+    check(handleEditorShortcut('3',g.edit) && g.selected==lensStress && pending().at(lensBudget)=="12" &&
+          resourceCard(1).changed && resourceCard(1).secondary.find(L"4")!=std::wstring::npos,
+          "Changing cards stages the old draft and shows the original value");
+    SetWindowTextW(g.search,L"no.such.field");
+    check(g.rows.empty() && focusResource(1) && !g.rows.empty() && g.selected==lensBudget && textOf(g.search).empty(),
+          "A resource remains reachable after a search with no matches");
+    command(FILTER_CHANGED,0);
+    check(g.changedOnly && focusResource(0) && !g.changedOnly && g.selected==lensWealth,"Resource selection can leave pending-only filtering");
+    navigate(4);
+    SetWindowTextW(g.search,L"TV_Budget_Max");
+    check(handleEditorShortcut('2',g.search) && g.tab==0 && g.selected==lensBudget && g.pages[4].query==L"TV_Budget_Max",
+          "Ctrl+2 works across edit pages and preserves the previous search");
+    SetWindowTextW(g.edit,L"25");
+    check(applyInput() && resourceCard(1).outside && resourceCard(1).fraction==1.0 && resourceCard(1).amount==L"25",
+          "A value outside the HUD range stays visible without overflowing the progress track");
+    navigate(5);
+    check(!handleEditorShortcut('1',g.grid) && g.tab==5 && g.doc->original==original,"Shortcuts do not leave review or write the save");
+
+    const std::string partial=R"({"currentStoryPack":"StoryPack_Stories_NeutralLens","variables":"Variable={['MediaStory.TV_Budget']=3,['MediaStory.TV_Budget_Min']=3,['MediaStory.TV_Budget_Max']=3}"})";
+    loadDocumentBytes(partial,{},0);
+    check(!resourceCard(1).fraction && !resourceCard(0).enabled && !IsWindowEnabled(ctl(RESOURCE_FIRST)) &&
+          !focusResource(0) && g.selected==lensBudget,"Equal endpoints have no track, missing fields have no action");
+
+    loadDocumentBytes(demo::bytes(demo::rizia),{},demo::rizia);
+    g.autoCap=true;
+    check(focusResource(2),"Rizia energy can be selected from the card");
+    SetWindowTextW(g.edit,L"90");
+    check(applyInput() && resourceCard(2).linked && resourceCard(2).fraction==1.0 && !resourceCard(2).outside,
+          "A linked cap is reflected in the Rizia stock meter");
+    command(AUTOCAP,0);
+    check(!resourceCard(2).linked && resourceCard(2).outside,"A cap conflict is visible when synchronization is disabled");
+    command(AUTOCAP,0);
+
+    loadDocumentBytes(demo::bytes(demo::sordland),{},demo::sordland);
+    check(resourceCard(0).fraction.has_value() && !resourceCard(2).fraction,
+          "The raw Sordland economy score has no speculative percentage");
+    navigate(4);
+    const int count=ListView_GetItemCount(g.grid);
+    const int row=count/2;
+    selectRow(g.rows.at(row));
+    ListView_EnsureVisible(g.grid,row,FALSE);
+    const int top=ListView_GetTopIndex(g.grid);
+    const auto originalRows=g.rows;
+    check((GetWindowLongPtrW(g.grid,GWL_STYLE)&LVS_OWNERDATA)!=0,"The workspace uses a virtual report view");
+    const auto* field=g.doc->find(g.selected);
+    if(field->is_bool)command(g.boolValue?BOOL_FALSE:BOOL_TRUE,0);
+    else SetWindowTextW(g.edit,field->value=="12"?L"13":L"12");
+    check(applyInput() && pending().count(g.selected),"A filtered-list edit is staged");
+    check(g.rows==originalRows && count==ListView_GetItemCount(g.grid) &&
+          ListView_GetNextItem(g.grid,-1,LVNI_SELECTED)==row && top==ListView_GetTopIndex(g.grid),
+          "Staging one value preserves the native selection, row order and exact scroll position");
+    i18n::setLanguage(oldLanguage);
+    loadDocumentBytes(original,{},demo::neutralLens);
+    navigate(0);
+}
+
+void testVirtualWorkspace(){
+    const auto language=i18n::language;
+    i18n::setLanguage(2);
+    std::string bytes=R"({"currentStoryPack":"StoryPack_Main","variables":"Variable={['BaseGame.ZuluFlag']=false)";
+    for(int i=0;i<4095;++i)
+        bytes+=",['BaseGame.Sample"+std::to_string(10000+i)+"']="+std::to_string(i);
+    bytes+=R"(}"})";
+    loadDocumentBytes(bytes,{},0);
+    navigate(4);
+    const auto cell=[](int row,int col){
+        wchar_t value[256]{};
+        LVITEMW item{};item.mask=LVIF_TEXT;item.iItem=row;item.iSubItem=col;
+        item.pszText=value;item.cchTextMax=static_cast<int>(std::size(value));
+        check(ListView_GetItem(g.grid,&item),"Native report view can retrieve a virtual cell for accessibility");
+        return std::wstring(value);
+    };
+    check(g.rows.size()==4096 && ListView_GetItemCount(g.grid)==4096 && g.captions.size()<128,
+          "Opening a long advanced view leaves off-screen titles unformatted");
+    check(cell(4094,0)==L"Sample14094" && cell(4094,1)==L"4094" && cell(4094,2)==L"—" &&
+          cell(4094,3)==tr(L"数值"),"An off-screen numeric field has all four native cell values");
+    SetFocus(g.grid);
+    SendMessageW(g.grid,WM_CHAR,L'z',1);
+    check(g.selected=="BaseGame.ZuluFlag" && cell(4095,1)==L"No","Typing a prefix jumps to a distant boolean field");
+    command(BOOL_TRUE,BN_CLICKED);
+    check(applyInput() && cell(4095,2)==L"Yes","A staged boolean is visible immediately");
+    SetWindowTextW(g.search,L"sample14094");
+    check(g.rows.size()==1 && cell(0,0)==L"Sample14094" && cell(0,1)==L"4094" && cell(0,2)==L"—",
+          "Filtering reuses the correct values at row zero");
+    SetWindowTextW(g.search,L"Zulu");
+    check(g.rows.size()==1 && cell(0,1)==L"No" && cell(0,2)==L"Yes",
+          "A replacement result of the same size has no stale cells");
+    SetWindowTextW(g.search,L"");
+    check(ListView_GetNextItem(g.grid,-1,LVNI_SELECTED)==4095 && cell(4095,2)==L"Yes",
+          "Clearing a search restores the preferred field at the end of a long list");
+    navigate(5);
+    check(ListView_GetItemCount(g.grid)==1 && cell(0,0)==L"ZuluFlag" && cell(0,2)==L"Yes",
+          "Review serves the current effective value through the same native provider");
+    command(HISTORY_UNDO,0);
+    check(!ListView_GetItemCount(g.grid) && pending().empty(),"Undo leaves an empty native review");
+    command(HISTORY_REDO,0);
+    check(cell(0,2)==L"Yes","Redo restores the virtual review");
+    i18n::setLanguage(language);
+    loadDocumentBytes(demo::bytes(demo::sordland),{},demo::sordland);
+    navigate(0);
 }
 
 void testNeutralLens(){
@@ -468,6 +587,31 @@ void testPickerFilterSelection(const fs::path& mainSample,const fs::path& riziaS
                      reinterpret_cast<LPARAM>(picker.campaign));
     };
     check(shows(older),"Initial selection uses the full path of the open save");
+    auto sortBy=[&](int column){
+        NMLISTVIEW event{};event.hdr={picker.list,save_picker::LIST,LVN_COLUMNCLICK};event.iSubItem=column;
+        SendMessageW(picker.win,WM_NOTIFY,save_picker::LIST,reinterpret_cast<LPARAM>(&event));
+    };
+    auto firstPath=[&](){return picker.result.saves.at(picker.rows.at(0)).path;};
+    sortBy(0);
+    check(firstPath()==palace && shows(older),"Sorting by filename keeps the path of the selected duplicate");
+    sortBy(0);
+    check(firstPath()==newest && shows(older),"Filename ties keep newest-first order");
+    sortBy(3);
+    check(picker.descending && firstPath()==newest && shows(older),"Turn sort starts with the highest turn");
+    sortBy(3);
+    check(!picker.descending && firstPath()==lens && shows(older),"A second click reverses turn order");
+    sortBy(1);
+    check(picker.sortColumn==1 && shows(older),"Campaign sorting preserves the selected path");
+    sortBy(4);
+    check(picker.descending && firstPath()==newest && shows(older),"Modified time restores the discovery order");
+    sortBy(4);
+    check(!picker.descending && firstPath()==lens && shows(older),"Oldest-first order uses timestamps rather than localized labels");
+    sortBy(4);
+    NMITEMACTIVATE blank{};blank.hdr={picker.list,save_picker::LIST,NM_DBLCLK};blank.iItem=-1;
+    SendMessageW(picker.win,WM_NOTIFY,save_picker::LIST,reinterpret_cast<LPARAM>(&blank));
+    MSG posted{};
+    check(!PeekMessageW(&posted,picker.win,WM_COMMAND,WM_COMMAND,PM_NOREMOVE),
+          "Double-clicking empty list space cannot open the selected save");
     campaign(3);
     check(picker.rows.size()==1 && shows(lens),"Neutral Lens filter selects its campaign");
     SetWindowTextW(picker.filter,L"中立镜头");
@@ -2347,6 +2491,8 @@ int main(int argc,char** argv){
         testBackupRefreshAndRestore(fs::u8path(argv[1]));
         testBackupSaveAs();
         testReloadView();
+        testResourceCards();
+        testVirtualWorkspace();
         testNeutralLens();
         testSaveQueries();
         testPickerSearchWhileScanning(fs::u8path(argv[1]));

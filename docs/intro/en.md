@@ -4,9 +4,11 @@
 
 I used to edit my *Suzerain* saves by hand. Loading the same save twice every time got old, so I made this tool for myself. You can edit a save file or adjust resources while you play. With choice previews turned on, hover over a choice and tap **Ctrl** to see its known direct effects. I’ve added a few other little features along the way. [I’d love to hear your suggestions.](https://github.com/lingjieheti/suzerain-save-studio/issues)
 
-**[Download the Windows 10/11 x64 preview](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.25.1/SuzerainSaveStudio-0.25.1-Live-Preview-win-x64.zip)** · [Release notes and checksum](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.25.1)
+**[Download the Windows 10/11 x64 preview](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.0/SuzerainSaveStudio-0.26.0-Live-Preview-win-x64.zip)** · [Release notes and checksum](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.26.0)
 
 The Neutral Lens adds 18 commonly used fields including TV budget, stress, personal wealth, audience rating and relationships. Open the third practice save to try the two budget and stress shortcuts.
+
+Sort saves by clicking the file, campaign, turn or modification time heading. On a field page, press **Ctrl+1 / Ctrl+2 / Ctrl+3** to jump to the resource cards from left to right. Press **Enter** to stage the edit and **Ctrl+S** to review it.
 
 In the save picker or editor, open **Appearance** and choose **Clear**, **Frosted** or **Solid** for any of the four color themes.
 
@@ -26,9 +28,9 @@ In the Simplified and Traditional Chinese interfaces, open the appearance menu t
 
 ## Adjust a resource while playing
 
-The optional in-game panel requires BepInEx 6 IL2CPP. Choose **Live mode** in the editor to install the plugin, then load a campaign and press **Ctrl+F8**. In Sordland you can adjust government budget and personal wealth. In Rizia you can adjust budget, authority and energy. Preview the new value and confirm to write it to the running game.
+The optional in-game panel requires Suzerain 4.0 on Steam and BepInEx 6 IL2CPP. For live mode on 3.1, use [v0.24.4](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.24.4). Choose **Live mode** in the editor to install the plugin, then load a campaign and press **Ctrl+F8**. In Sordland you can adjust government budget and personal wealth. In Rizia you can adjust budget, authority and energy. In The Neutral Lens you can adjust TV budget, personal wealth and stress. With the input focused, use **↑ / ↓** to adjust the draft by 1 or hold **Shift** to adjust by 5. Preview the new value and confirm to write it to the running game.
 
-The panel is available in English and Chinese. Sordland budget and wealth changes have been checked in a live campaign. Rizia’s live resource controls have been tested in simulation. [Verification details](../../VALIDATION.md)
+The panel is available in English and Chinese. The v0.26.0 panel has been checked with simulated campaigns. Sordland budget and wealth changes were checked in a live campaign on v0.13.1. [Verification details](../../VALIDATION.md)
 
 <a name="support"></a>
 

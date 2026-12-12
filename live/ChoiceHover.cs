@@ -45,6 +45,11 @@ internal sealed class ChoiceHover
     private bool hasMouse, chineseText;
     private GUIContent heading, body;
     private GUIStyle headingStyle, bodyStyle;
+    private PanelAppearance styledTheme;
+    private GUIContent measuredBody;
+    private GUISkin measuredSkin;
+    private int measuredWidth, measuredHeight;
+    private float boxWidth, boxHeight, headingHeight;
     private bool warned;
     private float retryAt;
 
@@ -115,15 +120,15 @@ internal sealed class ChoiceHover
     private void PollKeyboard(Vector2 pointer)
     {
         int frame = Time.frameCount;
+        if (lastPhysicalFrame == frame) return;
         var keyboard = Keyboard.current;
-        if (keyboard == null || lastPhysicalFrame == frame) return;
+        if (keyboard == null) return;
         lastPhysicalFrame = frame;
         // Some IMGUI backends omit standalone modifiers. Input System edge flags also
         // preserve a short press and release delivered between consecutive repaints.
         var left = keyboard.leftCtrlKey;
         var right = keyboard.rightCtrlKey;
-        bool leftPress = left.wasPressedThisFrame, leftRelease = left.wasReleasedThisFrame;
-        bool rightPress = right.wasPressedThisFrame, rightRelease = right.wasReleasedThisFrame;
+        bool leftPress = left.wasPressedThisFrame, rightPress = right.wasPressedThisFrame;
         if (!leftPress && !rightPress && pressedKey == KeyCode.None) return;
         if ((left.isPressed || leftPress) && (right.isPressed || rightPress))
         {
@@ -138,8 +143,8 @@ internal sealed class ChoiceHover
         }
         if (leftPress) Begin(KeyCode.LeftControl, pointer);
         if (rightPress) Begin(KeyCode.RightControl, pointer);
-        if (leftRelease) End(KeyCode.LeftControl, pointer);
-        if (rightRelease) End(KeyCode.RightControl, pointer);
+        if (left.wasReleasedThisFrame) End(KeyCode.LeftControl, pointer);
+        if (right.wasReleasedThisFrame) End(KeyCode.RightControl, pointer);
     }
 
     private static bool HasOtherKey(Keyboard keyboard, KeyCode side)
@@ -201,7 +206,8 @@ internal sealed class ChoiceHover
     private void Hide()
     {
         shownChoice = null;
-        heading = body = null;
+        heading = body = measuredBody = null;
+        measuredSkin = null;
     }
 
     internal void Reset()
@@ -214,8 +220,10 @@ internal sealed class ChoiceHover
     private GameObject HitAt(Vector2 guiMouse)
     {
         var system = EventSystem.current;
-        if (system == null || system.currentInputModule == null) return null;
-        var module = system.currentInputModule.TryCast<InputSystemUIInputModule>();
+        if (system == null) return null;
+        var active = system.currentInputModule;
+        if (active == null) return null;
+        var module = active.TryCast<InputSystemUIInputModule>();
         if (module != null)
         {
             var mouse = Mouse.current;
@@ -321,27 +329,44 @@ internal sealed class ChoiceHover
 
     private void Draw(Vector2 mouse, PanelAppearance theme, bool glass)
     {
-        float scale = Math.Clamp(Screen.height / 900f, 0.9f, 2f);
+        int screenWidth = Screen.width, screenHeight = Screen.height;
+        float scale = Math.Clamp(screenHeight / 900f, 0.9f, 2f);
         float margin = 8 * scale, pad = 13 * scale, gap = 4 * scale, offset = 17 * scale;
         headingStyle ??= new GUIStyle { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
         bodyStyle ??= new GUIStyle { wordWrap = true, alignment = TextAnchor.UpperLeft, clipping = TextClipping.Clip };
-        headingStyle.fontSize = (int)Math.Round(13 * scale);
-        bodyStyle.fontSize = (int)Math.Round(16 * scale);
-        headingStyle.normal.textColor = theme.Accent;
-        bodyStyle.normal.textColor = theme.Text;
-        float maxWidth = Math.Min(350 * scale, Screen.width - 2 * margin);
-        if (maxWidth <= 2 * pad) return;
-        float width = Math.Min(maxWidth, Math.Max(headingStyle.CalcSize(heading).x, bodyStyle.CalcSize(body).x) + 2 * pad + 2);
-        float textWidth = width - 2 * pad;
-        float headingHeight = headingStyle.CalcSize(heading).y;
-        float bodyHeight = Math.Max(bodyStyle.CalcHeight(body, textWidth), bodyStyle.fontSize + 2);
-        float height = Math.Min(Screen.height - 2 * margin, 2 * pad + headingHeight + gap + bodyHeight);
+        if (styledTheme != theme)
+        {
+            headingStyle.normal.textColor = theme.Accent;
+            bodyStyle.normal.textColor = theme.Text;
+            styledTheme = theme;
+        }
+        // Validate the live target on every repaint, but measure the same tooltip once.
+        // Read creates fresh content on a new binding or language. Mouse movement only
+        // changes placement, while resizing or replacing the GUI skin changes wrapping.
+        var skin = GUI.skin;
+        if (measuredBody != body || measuredWidth != screenWidth || measuredHeight != screenHeight || measuredSkin != skin)
+        {
+            float maxWidth = Math.Min(350 * scale, screenWidth - 2 * margin);
+            if (maxWidth <= 2 * pad) return;
+            headingStyle.fontSize = (int)Math.Round(13 * scale);
+            bodyStyle.fontSize = (int)Math.Round(16 * scale);
+            var titleSize = headingStyle.CalcSize(heading);
+            headingHeight = titleSize.y;
+            boxWidth = Math.Min(maxWidth, Math.Max(titleSize.x, bodyStyle.CalcSize(body).x) + 2 * pad + 2);
+            float bodyHeight = Math.Max(bodyStyle.CalcHeight(body, boxWidth - 2 * pad), bodyStyle.fontSize + 2);
+            boxHeight = Math.Min(screenHeight - 2 * margin, 2 * pad + headingHeight + gap + bodyHeight);
+            measuredBody = body;
+            measuredWidth = screenWidth;
+            measuredHeight = screenHeight;
+            measuredSkin = skin;
+        }
+        float width = boxWidth, height = boxHeight, textWidth = width - 2 * pad;
         if (height <= 2 * pad) return;
         float x = mouse.x + offset, y = mouse.y + offset;
-        if (x + width > Screen.width - margin) x = mouse.x - width - offset;
-        if (y + height > Screen.height - margin) y = mouse.y - height - offset;
-        x = Math.Clamp(x, margin, Math.Max(margin, Screen.width - margin - width));
-        y = Math.Clamp(y, margin, Math.Max(margin, Screen.height - margin - height));
+        if (x + width > screenWidth - margin) x = mouse.x - width - offset;
+        if (y + height > screenHeight - margin) y = mouse.y - height - offset;
+        x = Math.Clamp(x, margin, Math.Max(margin, screenWidth - margin - width));
+        y = Math.Clamp(y, margin, Math.Max(margin, screenHeight - margin - height));
         var box = new Rect(x, y, width, height);
 
         int depth = GUI.depth;

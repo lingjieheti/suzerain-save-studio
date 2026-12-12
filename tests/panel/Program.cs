@@ -24,10 +24,10 @@ internal static class Program
     }
 
     private static void Frame(EventType type, KeyCode key = KeyCode.None, bool control = false,
-        Vector2 position = default)
+        Vector2 position = default, bool shift = false)
     {
         Event.current = new Event { type = type, rawType = type, keyCode = key,
-            control = control, mousePosition = position };
+            control = control, shift = shift, mousePosition = position };
         Panel.OnGUI();
     }
 
@@ -41,9 +41,9 @@ internal static class Program
         Frame(EventType.Repaint);
     }
 
-    private static void Key(KeyCode key)
+    private static void Key(KeyCode key,bool shift = false)
     {
-        Frame(EventType.KeyDown, key);
+        Frame(EventType.KeyDown, key, shift: shift);
         Frame(EventType.KeyUp, key);
         Frame(EventType.Repaint);
     }
@@ -178,6 +178,43 @@ internal static class Program
         key.DeleteValue("ChoiceHints");
     }
 
+    private static void DraftTools()
+    {
+        int writes = VeinsRuntimeManager.Writes.Count;
+        int measurements = GUIStyle.Measurements;
+        Frame(EventType.Layout);
+        Check(GUI.Fills.Count == 0 && GUI.Sheets.Count == 0 && GUIStyle.Measurements == measurements,
+            "Layout skips textures and width measurement");
+        Frame(EventType.Repaint);
+        Check(GUIStyle.Measurements == measurements, "An unchanged repaint reuses fitted label widths");
+        Check(!GUI.Buttons.ContainsKey("Reset draft"), "A clean field has no reset action");
+        Key(KeyCode.UpArrow);
+        Check(GUI.DisplayedDraft == "27", "Arrows do not edit an unfocused value");
+        Click("+5");
+        Check(GUI.Labels.Contains("Draft  +5"), "The panel shows a signed draft delta before preview");
+        Key(KeyCode.Tab);
+        Key(KeyCode.Tab);
+        Key(KeyCode.Return);
+        Check(GUI.DisplayedDraft == "27" && !GUI.Buttons.ContainsKey("Reset draft"),
+            "Keyboard reset returns focus to the value and preserves its original amount");
+        Key(KeyCode.DownArrow,shift:true);
+        Check(GUI.DisplayedDraft == "22" && GUI.Labels.Contains("Draft  -5"), "Shift+Down steps by five");
+        Key(KeyCode.UpArrow);
+        Check(GUI.DisplayedDraft == "23" && GUI.Labels.Contains("Draft  -4"), "Up steps by one");
+        Key(KeyCode.Return);
+        Key(KeyCode.UpArrow);
+        Check(GUI.Labels.Contains("27   →   23") && !GUI.Buttons.ContainsKey("Reset draft"),
+            "Confirmation has no draft controls and ignores arrow edits");
+        Key(KeyCode.Escape);
+        Click("Reset draft");
+        GUI.TypedText = "-";
+        Frame(EventType.Repaint);
+        Check(GUI.Labels.Contains("Enter a whole number."), "Partial input gives immediate feedback");
+        Click("Reset draft");
+        Check(GUI.DisplayedDraft == "27" && writes == VeinsRuntimeManager.Writes.Count,
+            "Neither keyboard adjustment nor reset writes to the campaign");
+    }
+
     private static void StaleAndInvalidDrafts()
     {
         Click("+1");
@@ -253,6 +290,12 @@ internal static class Program
             Contrast(theme.Text, theme.Surface, 4.5, "selected resource value");
             Contrast(theme.Accent, theme.Surface, 3, "selected item indicator");
             Contrast(theme.OnAccent, theme.Accent, 4.5, "primary action");
+            Contrast(theme.Accent, theme.Selection, 4.5, "draft change");
+            foreach (var ink in new[] {theme.Gold,theme.Violet,theme.Teal})
+            {
+                Contrast(ink,theme.Surface,3,"resource focus");
+                Contrast(ink,theme.Border,3,"range fill against its track");
+            }
             foreach (var scene in new[] { new Color(0, 0, 0, 255), Color.white })
             {
                 var face = Composite(theme.GlassFace, scene);
@@ -359,6 +402,7 @@ internal static class Program
         Fits("Public opinion score  -1.79769313486E+308");
         GUI.TypedText = "2147483647";
         Frame(EventType.Repaint);
+        Fits("Draft  +4294967295");
         Click("Preview change");
         Fits("-2147483648   →   2147483647");
     }
@@ -399,11 +443,39 @@ internal static class Program
         Check(GUI.Labels.Any(s => s.StartsWith("The Neutral Lens")) && GUI.Labels.Contains("TV budget") &&
             GUI.Labels.Contains("Stress") && GUI.Labels.Contains("Range 0 – 15") &&
             !GUI.Labels.Any(s => s.Contains("Public opinion")), "The DLC panel shows its own campaign, fields and bounds");
+        Screen.width = 1920;
+        Screen.height = 1080;
+        Frame(EventType.Repaint);
+        Check(GUI.Labels.Contains("/ 15") && GUI.Labels.Contains("/ 12") && GUI.Labels.Contains("/ 36"),
+            "A wide panel identifies the cap on all three resource cards");
+        GUI.TypedText = "16";
+        Frame(EventType.Repaint);
+        Check(GUI.Labels.Contains("Outside the allowed range."), "An excessive draft is flagged before preview");
+        Click("Reset draft");
+        GUI.TypedText = "7";
+        Frame(EventType.Repaint);
+        Click("Preview change");
+        VeinsRuntimeManager.Put(LiveGame.TvBudget + "_Max", 14);
+        Poll();
+        Check(!GUI.Buttons.ContainsKey("Confirm write to game") && GUI.DisplayedDraft == "4" &&
+            GUI.Labels.Contains("Range 0 – 14") && GUI.Labels.Contains("/ 14") && !GUI.Labels.Contains("/ 15"),
+            "A changed cap dismisses a typed preview and refreshes every limit label");
         Click("+1");
         Click("Preview change");
         Click("Confirm write to game");
         Check(VeinsRuntimeManager.Writes.Last() == LiveGame.TvBudget && LiveGame.Read().Find(LiveGame.TvBudget).Value == 5,
             "The DLC panel commits the previewed budget to the selected slot");
+    }
+
+    private static void ResourceFractions()
+    {
+        Check(LiveAdjustment.TryFraction(new LiveField("x",0,int.MinValue,int.MaxValue),out float half)
+            && Math.Abs(half-.5f) < 1e-6f, "A full signed range cannot overflow");
+        Check(LiveAdjustment.TryFraction(new LiveField("x",2,-2,14),out float quarter)
+            && quarter == .25f, "Resource fill is relative to both campaign bounds");
+        foreach (var field in new[] { new LiveField("x",1,0,null), new LiveField("x",2,2,2),
+            new LiveField("x",-1,0,5), new LiveField("x",6,0,5) })
+            Check(!LiveAdjustment.TryFraction(field,out _), "No invented progress outside a meaningful range");
     }
 
     [DllImport("advapi32.dll")]
@@ -423,8 +495,10 @@ internal static class Program
             try
             {
                 ThemePreferences(temporary);
+                ResourceFractions();
                 DraftAndKeyboard();
                 ChoiceHints(temporary);
+                DraftTools();
                 StaleAndInvalidDrafts();
                 GroupedControlContrast();
                 Layouts(false);

@@ -272,7 +272,9 @@ void navSymbol(HDC dc, int id, int x, int y, COLORREF color) {
     icons::draw(dc,symbol,x,y,px(18),color);
 }
 
+void drawResourceCard(const DRAWITEMSTRUCT& item);
 void drawButtonFace(const DRAWITEMSTRUCT* d) {
+    if(resourceControl(d->CtlID)){drawResourceCard(*d);return;}
     int id = d->CtlID;
     bool disabled = d->itemState & ODS_DISABLED;
     bool hover = GetPropW(d->hwndItem, L"RiziaHover") != nullptr;
@@ -449,13 +451,14 @@ void drawButtonFace(const DRAWITEMSTRUCT* d) {
 }
 
 void drawButton(const DRAWITEMSTRUCT* d) {
-    if(d->CtlID<NAV_BASE || d->CtlID>=NAV_BASE+8) {drawButtonFace(d);return;}
+    if(!resourceControl(d->CtlID) && (d->CtlID<NAV_BASE || d->CtlID>=NAV_BASE+8)) {drawButtonFace(d);return;}
     // Present the rail, lens, icon and type together. A button's parent DC
     // may expose neighboring rows, or only a dirty strip of this button.
     const RECT bounds=d->rcItem;
     const int w=bounds.right-bounds.left,h=bounds.bottom-bounds.top;
     if(w<=0 || h<=0)return;
-    static glass::Dib frame;
+    static glass::Dib navigationFrame,cardFrames[3];
+    auto& frame=resourceControl(d->CtlID)?cardFrames[d->CtlID-RESOURCE_FIRST]:navigationFrame;
     if(frame.size(d->hDC,w,h)) {
         auto layer=*d;
         layer.hDC=frame.dc;
@@ -484,8 +487,8 @@ UINT gridAlignment(int col) {
     return DT_RIGHT;
 }
 
-// Paint the visible cells from the native ListView. Selection, keyboard search,
-// accessibility and scrolling still use the common control's own row model.
+// Only visible rows need their values. Native accessibility and keyboard
+// navigation use the same text provider as this custom draw path.
 void drawWorkspaceRow(NMLVCUSTOMDRAW& item) {
     auto dc=item.nmcd.hdc;
     int row=static_cast<int>(item.nmcd.dwItemSpec);
@@ -511,13 +514,24 @@ void drawWorkspaceRow(NMLVCUSTOMDRAW& item) {
         MapWindowPoints(header,g.grid,reinterpret_cast<POINT*>(&cell),2);
         cell.top=r.top;cell.bottom=r.bottom;
         cell.left+=px(col==0?12:5);cell.right-=px(col==3?4:11);
-        wchar_t value[2048]{};ListView_GetItemText(g.grid,row,col,value,2048);
+        const auto text=gridCell(row,col);
+        const auto* value=text.c_str();
         COLORREF ink=col==0?Theme::text:Theme::muted;
         if((col==2 && changed) || (col==0 && selected))ink=Theme::accentInk;
         HFONT face=col==3?g.small:g.font;
         if(col==0 && selected)face=g.emphasis;
         if(g.tab<=5 && (col==1 || col==2) && ((*value>=L'0' && *value<=L'9') || *value==L'-' || *value==L'+'))
             face=g.tableNumber;
+        if(col==2 && changed){
+            const int labelWidth=typography::width(dc,face,value);
+            if(labelWidth+px(12)<=cell.right-cell.left){
+                const int mid=(cell.top+cell.bottom)/2;
+                RECT chip{cell.right-labelWidth-px(10),mid-px(11),cell.right+px(4),mid+px(11)};
+                const auto tone=glass::mix(Theme::panel,Theme::accent,selected?.19:.11);
+                workspaceCard(dc,chip,tone,tone,7);
+                cell.right-=px(3);
+            }
+        }
         literalText(dc,value,cell,face,ink,gridAlignment(col));
     }
     if(!selected) {

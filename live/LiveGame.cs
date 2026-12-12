@@ -65,8 +65,12 @@ public sealed class Snapshot
 
     internal LiveField Find(string key)
     {
-        foreach (var field in Fields)
+        // Avoid boxing the read-only collection's enumerator on every IMGUI event.
+        for (int i = 0; i < Fields.Count; i++)
+        {
+            var field = Fields[i];
             if (field.Key == key) return field;
+        }
         return null;
     }
 }

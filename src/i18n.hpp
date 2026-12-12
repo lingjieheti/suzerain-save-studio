@@ -31,6 +31,7 @@ inline const std::map<std::wstring,Entry>& dictionary(){
     static const auto rows=[](){std::map<std::wstring,Entry> out;
         const wchar_t* data[]={
 // Chinese, English, Japanese, Korean, German, French, Spanish, Brazilian Portuguese, Russian, Turkish.
+L"Ctrl+1 / 2 / 3  定位资源并编辑|Ctrl+1 / 2 / 3  Edit a resource|Ctrl+1 / 2 / 3  資源を選択して編集|Ctrl+1 / 2 / 3  자원 선택 및 편집|Ctrl+1 / 2 / 3  Ressource bearbeiten|Ctrl+1 / 2 / 3  Modifier une ressource|Ctrl+1 / 2 / 3  Editar un recurso|Ctrl+1 / 2 / 3  Editar um recurso|Ctrl+1 / 2 / 3  Изменить ресурс|Ctrl+1 / 2 / 3  Kaynak düzenle",
 L"范围|Range|範囲|범위|Bereich|Plage|Rango|Faixa|Диапазон|Aralık",
 L"伊利亚斯可支配的钱。|Ilias's own money.|イリアス個人の所持金。|일리아스가 개인적으로 쓸 수 있는 돈입니다.|Ilias’ eigenes Geld.|L’argent personnel d’Ilias.|El dinero personal de Ilias.|O dinheiro pessoal de Ilias.|Личные средства Илиаса.|İlias’ın kendi parası.",
 L"电视部门可用的经费。|Money available to the TV department.|テレビ部門が使える予算。|TV 부서에서 사용할 수 있는 예산입니다.|Das verfügbare Budget der Fernsehabteilung.|Le budget dont dispose le service télévision.|El presupuesto disponible para el departamento de televisión.|O orçamento disponível para o departamento de televisão.|Бюджет, доступный телевизионному отделу.|Televizyon bölümünün kullanabileceği bütçe.",

@@ -80,6 +80,12 @@ void layout() {
     const int supportY=a.height-(a.compactRail?42:(a.shortScreen?73:108));
     place(ctl(SUPPORT_AUTHOR),rail.controlsLeft(),supportY,rail.controlsWidth(),30);
 
+    for(int i=0;i<3;++i){
+        const int gap=a.content<700?7:12;
+        const int start=i*(a.content+gap)/3, end=(i+1)*(a.content+gap)/3-gap;
+        if(a.metricHeight)place(ctl(RESOURCE_FIRST+i),a.left+start,a.headerBottom,end-start,a.metricHeight);
+        visible(RESOURCE_FIRST+i,a.metricHeight>0);
+    }
     int presetW = a.content < 610 ? 104 : 138;
     place(ctl(PRESET99), toolbarEnd-2*presetW-7, a.presetsY, presetW, 31);
     place(ctl(PRESET999), toolbarEnd-presetW, a.presetsY, presetW, 31);
@@ -211,110 +217,13 @@ void layout() {
             widths[0]=avail-widths[1]-widths[2]-widths[3];
         }
         ReleaseDC(g.grid,dc);
-        for (int i=0;i<4;++i) ListView_SetColumnWidth(g.grid,i,px(std::max(0,widths[i])));
+        for(int i=0;i<4;++i){
+            const int width=px(std::max(0,widths[i]));
+            if(ListView_GetColumnWidth(g.grid,i)!=width)ListView_SetColumnWidth(g.grid,i,width);
+        }
         if (auto header=ListView_GetHeader(g.grid)) InvalidateRect(header,nullptr,FALSE);
     }
     InvalidateRect(g.win,nullptr,FALSE);
-}
-
-void resourceSymbol(HDC dc,int kind,bool base,int x,int y,COLORREF ink) {
-    auto pen=CreatePen(PS_SOLID,std::max(1,px(1)),ink);
-    auto oldPen=SelectObject(dc,pen),oldBrush=SelectObject(dc,GetStockObject(HOLLOW_BRUSH));
-    auto line=[&](std::initializer_list<POINT> points) {
-        bool first=true;
-        for(auto p:points) {
-            if(first)MoveToEx(dc,px(x+p.x),px(y+p.y),nullptr);
-            else LineTo(dc,px(x+p.x),px(y+p.y));
-            first=false;
-        }
-    };
-    if(kind==0) {
-        Ellipse(dc,px(x+1),px(y+2),px(x+15),px(y+8));
-        line({{1,5},{1,10},{3,12},{7,13},{11,13},{14,11},{14,5}});
-        line({{1,8},{4,10},{9,11},{13,9}});
-    } else if(kind==1 && base) {
-        RoundRect(dc,px(x+1),px(y+3),px(x+16),px(y+14),px(4),px(4));
-        line({{11,7},{15,7},{15,10},{11,10},{11,7}});
-    } else if(kind==1) {
-        line({{1,4},{5,7},{8,2},{11,7},{15,4},{13,12},{3,12},{1,4}});
-        line({{3,15},{13,15}});
-    } else if(base) {
-        line({{1,14},{1,3}});line({{1,14},{15,14}});
-        line({{3,10},{7,7},{9,9},{15,3}});
-    } else {
-        line({{9,1},{2,9},{7,9},{6,15},{14,6},{9,6},{9,1}});
-    }
-    SelectObject(dc,oldBrush);SelectObject(dc,oldPen);DeleteObject(pen);
-}
-
-void paintMetrics(HDC dc,const WorkspaceGeometry& a) {
-    const auto keys=campaignMetricKeys();
-    const wchar_t* lensLabels[]={L"Personal wealth",L"TV budget",L"Stress"};
-    const wchar_t* labels[]={L"预算",L"个人财富",L"经济水平"};
-    // Resource colors stay in the symbols. One quiet surface lets the eye
-    // compare balances across the three columns on the same baseline.
-    const COLORREF inks[]={Theme::dark()?RGB(231,191,137):RGB(128,77,33),
-                           Theme::dark()?RGB(199,177,234):RGB(104,72,139),
-                           Theme::dark()?RGB(145,211,195):RGB(39,104,93)};
-    const bool simple=!isRizia(), tall=a.metricHeight>=70;
-    const int y=a.headerBottom;
-    workspaceCard(dc,rect(a.left,y,a.content,a.metricHeight),Theme::panel,Theme::line,tall?18:14);
-    rizia::ChangeMap linkedCaps;
-    if(!simple) {
-        try { linkedCaps=linkedCapChanges(); }
-        catch(const std::exception&) { /* Keep conflicting explicit values visible until Review. */ }
-    }
-    for(int i=0;i<3;++i) {
-        const int x=a.left+i*a.content/3;
-        const int width=a.left+(i+1)*a.content/3-x;
-        const int pad=tall?19:12, inner=width-2*pad;
-        if(i>0) {
-            const int inset=tall?18:11;
-            fill(dc,rect(x,y+inset,1,a.metricHeight-2*inset),Theme::line);
-        }
-        const auto& resource=riziaResources[i];
-        const char* key=keys[i];
-        const auto balance=val(key);
-        const auto ink=inks[i];
-        int labelX=x+pad, labelY=y+(tall?14:simple?19:6);
-        HFONT numberFont=tall?g.large:g.compactNumber;
-        const int numberDip=MulDiv(typography::width(dc,numberFont,balance),96,g.dpi);
-        // At compact heights reserve the right of the first line for the value.
-        int labelW=tall?inner:std::clamp(inner-numberDip-8,inner/2,inner-4);
-        const auto label=tr(isNeutralLens()?lensLabels[i]:isBase()?labels[i]:resource.balanceLabel);
-        auto symbol=[&](int sx,int sy){
-            if(isNeutralLens() && i==2)icons::draw(dc,icons::Symbol::Pulse,px(sx),px(sy),px(16),ink);
-            else resourceSymbol(dc,isNeutralLens()?1-i:i,simple,sx,sy,ink);
-        };
-        const int numberX=tall?labelX:labelX+labelW+3;
-        if(tall) {
-            const auto tint=glass::mix(Theme::panel,ink,Theme::dark()?.16:.10);
-            workspaceCard(dc,rect(labelX,y+12,25,25),tint,tint,12);
-            symbol(labelX+5,y+16);
-            labelX+=33;labelW-=33;
-        } else if(typography::width(dc,g.small,label)<=px(labelW-22)) {
-            symbol(labelX,labelY+3);
-            labelX+=21;labelW-=21;
-        }
-        drawText(dc,label,rect(labelX,labelY,labelW,21),tall?g.emphasis:g.small,Theme::text);
-        const int numberW=tall?(simple?inner:std::clamp(numberDip+3,inner/3,inner*3/5)):x+width-pad-numberX;
-        if(numberDip>numberW)numberFont=tall?g.compactNumber:g.tableNumber;
-        drawText(dc,balance,rect(numberX,tall?y+38:simple?y+15:y+3,numberW,tall?45:26),numberFont,
-                 pending().count(key)?Theme::accentInk:Theme::text,
-                 (tall?DT_LEFT:DT_RIGHT)|DT_VCENTER|DT_SINGLELINE);
-        if(simple)continue;
-
-        const auto linked=linkedCaps.find(resource.cap);
-        const auto capText=tr(L"上限 ")+(linked==linkedCaps.end()?val(resource.cap):wide(linked->second));
-        const auto turnText=tr(L"每回合")+L" "+turnDelta(val(resource.turnTotal));
-        // In short windows, keep both secondary values on a single baseline.
-        RECT turnBox=tall?rect(x+pad+numberW,y+39,inner-numberW,21):rect(x+pad,y+30,inner*55/100,21);
-        RECT capBox=tall?rect(x+pad+numberW,y+62,inner-numberW,21):rect(x+pad+inner*55/100,y+30,inner-inner*55/100,21);
-        drawText(dc,turnText,turnBox,g.small,pending().count(resource.turnTotal)?Theme::accentInk:Theme::muted,
-                 (tall?DT_RIGHT:DT_LEFT)|DT_VCENTER|DT_SINGLELINE);
-        drawText(dc,capText,capBox,g.small,linked!=linkedCaps.end()||pending().count(resource.cap)?Theme::accentInk:Theme::muted,
-                 DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
-    }
 }
 
 void paintInputFrame(HDC dc,RECT box,HWND input,int radius) {
@@ -383,16 +292,7 @@ void paint() {
         fill(dc,rect(textX,navY(a,5)-8,textWidth,1),Theme::sideLine);
     int titleWidth=a.content-fileToolbarWidth(a)-12;
     drawText(dc,pageTitle(g.tab),rect(a.left,a.shortScreen?5:10,titleWidth,37),g.title,Theme::text);
-    // A small document outline connects the filename with its campaign metadata.
-    const int docY=a.shortScreen?60:78;
-    const int guard=SaveDC(dc);
-    SelectObject(dc,GetStockObject(DC_PEN));SetDCPenColor(dc,Theme::muted);
-    SelectObject(dc,GetStockObject(HOLLOW_BRUSH));
-    POINT file[]={{px(a.left+2),px(docY)},{px(a.left+8),px(docY)},{px(a.left+11),px(docY+3)},
-                  {px(a.left+11),px(docY+11)},{px(a.left+2),px(docY+11)},{px(a.left+2),px(docY)}};
-    Polyline(dc,file,static_cast<int>(std::size(file)));
-    RestoreDC(dc,guard);
-    if(a.metricHeight) paintMetrics(dc,a);
+    icons::draw(dc,icons::Symbol::Document,px(a.left),px(a.shortScreen?59:77),px(14),Theme::muted);
     if(g.tab<7) {
         int listY=g.tab==5?a.toolsY:a.listY;
         workspaceCard(dc,rect(a.left,listY,a.list,a.bottom-listY),Theme::panel,Theme::line,14);
