@@ -1,6 +1,30 @@
-# v0.25.1 Preview — Windows validation
+# v0.26.0 Preview — Windows validation
 
-## Finding and editing a Neutral Lens save
+## Resource cards and long field lists
+
+The native editor tests cover the resource shortcuts, inventory and cap changes, missing limits, picker sorting and the selected save. In a 4,096-row Advanced list, the Windows control returned the correct values for an off-screen row. Typing the first letter of a distant field selected it. Filtering to a single field and then a different single field showed the corresponding values each time. Clearing the filter restored the selected row. Tests also exercised invalid drafts, review, undo and redo.
+
+We compared two local Windows x64 builds of v0.26.0, before and after switching the field list to an on-demand model. Both had the new resource cards. Each round started a fresh process for each build on a private Windows desktop. We alternated which build ran first. Each measurement ran from the synchronous UI command until the native list returned the expected row count. These times exclude application startup and deferred screen composition.
+
+| Operation on a synthetic 4,096-field save | Samples per build | Earlier v0.26.0 build, median ms | Release build, median ms |
+| --- | ---: | ---: | ---: |
+| Open Advanced | 8 | 212.8 | 121.7 |
+| First search, 4,095 matches | 8 | 308.2 | 29.2 |
+| Narrow to one match | 24 | 38.5 | 32.5 |
+| Clear the query | 24 | 163.9 | 52.0 |
+| Repeat the broad search | 24 | 179.5 | 14.0 |
+
+The synthetic Sordland save contained the budget and 4,095 numbered fields. We searched for `QaNumber`, narrowed to `QaNumber0005`, cleared the query and repeated the broad search. Screenshots of the top, bottom and single-match views were byte-identical across the builds. With the separate [synthetic Rizia save](tests/fixture_all_rizia.json), a repeated search for `RiziaDLC.` returned 2,617 fields in a median of 12.3 ms, down from 138.8 ms over 12 trials per build. Timings depend on the machine and workload.
+
+All 11 local native suites passed, including 2,107 editor checks. The local environment skipped symlink creation and live clipboard access. Both packaging tests passed.
+
+## Optional live panel and choice previews
+
+The plugin was built using Suzerain 4.0 bindings. Simulated campaigns and controls covered keyboard adjustments, draft differences, reverting a draft and canceling confirmation when a resource or its bounds changed.
+
+After 200 warm-up draws, a simulated tooltip followed the pointer for 2,000 repaints. It checked the target 2,000 times and reused the existing text dimensions. The earlier v0.26.0 build made 8,000 text measurements over the same sequence. The panel benchmark also exercised idle, edited and confirmation states with 2,000 repaints each and recorded no game writes. These simulations do not measure game frame rates. We have yet to verify the updated plugin, reloading an edited save or turn resolution in a running game.
+
+## v0.25.1 — Finding and editing a Neutral Lens save
 
 We opened the published v0.25.0 Windows editor with synthetic saves from three campaigns that shared a campaign name. The picker found the DLC autosave by its full story name and returned zero matches for `TNL`. In a second fixture the stored bounds for wealth, TV budget and stress were 1–23, 2–26 and 4–47. The previous inspector described the default ranges of 0–12, 0–15 and 0–36.
 

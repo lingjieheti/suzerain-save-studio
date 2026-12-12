@@ -4,7 +4,7 @@
 
 以前は『Suzerain』のセーブデータを直接編集していました。そのたびに同じセーブを2回読み込むのが面倒で、自分用に作ったのがこのツールです。セーブデータを編集したり、プレイ中に資源の数値を変えたりできます。プレビューを有効にして選択肢にカーソルを合わせ、**Ctrl** を一度押すと、判明している直接の効果を確認できます。ほかにも小さな機能をいくつか加えました。[こんな機能がほしい、というご意見もぜひお寄せください。](https://github.com/lingjieheti/suzerain-save-studio/issues)
 
-[Windows 10 / 11 x64 プレビュー版をダウンロード](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.25.1/SuzerainSaveStudio-0.25.1-Live-Preview-win-x64.zip)
+[Windows 10 / 11 x64 プレビュー版をダウンロード](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.0/SuzerainSaveStudio-0.26.0-Live-Preview-win-x64.zip)
 
 The Neutral Lens のセーブに対応しました。テレビ局の予算、個人資産、ストレス、視聴率、人間関係など、18 項目を編集できます。セーブ選択画面の 3 つ目のサンプルで試せます。
 

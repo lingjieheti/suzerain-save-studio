@@ -4,7 +4,7 @@
 namespace icons {
 enum class Symbol {
     Economy, Inventory, People, Globe, Sliders, Review, Archive, Book, Heart,
-    Reload, Folder, Open, Saves, Undo, Redo, Search, Crown, Pulse, Arrow, Document
+    Reload, Folder, Open, Saves, Undo, Redo, Search, Crown, Pulse, Arrow, Document, Wallet, Coins, Bolt
 };
 
 inline void draw(HDC dc, Symbol symbol, int x, int y, int pixels, COLORREF ink) {
@@ -75,6 +75,16 @@ inline void draw(HDC dc, Symbol symbol, int x, int y, int pixels, COLORREF ink) 
         line({{2,11},{5,11},{8,3},{11.7f,17},{14.5f,9},{18,9}}); break;
     case Symbol::Arrow:
         line({{2,10},{17,10},{11.5f,4.5f}}); line({{17,10},{11.5f,15.5f}}); break;
+    case Symbol::Wallet:
+        line({{17,8},{17,5},{3,5},{3,17},{17,17},{17,13}});
+        line({{3,5},{13,2},{13,5}});line({{18,8},{12,8},{12,13},{18,13},{18,8}});break;
+    case Symbol::Coins:
+        oval(2.5f,2.5f,15,6);line({{2.5f,5.5f},{2.5f,14.5f}});
+        line({{17.5f,5.5f},{17.5f,14.5f}});
+        curve({2.5f,10},{3,14},{17,14},{17.5f,10});
+        curve({2.5f,14.5f},{3,18.5f},{17,18.5f},{17.5f,14.5f});break;
+    case Symbol::Bolt:
+        line({{11,2},{3,11},{9,11},{8,18},{17,8},{11,8},{11,2}});break;
     case Symbol::Document:
         line({{4,2},{11.5f,2},{16,6.5f},{16,18},{4,18},{4,2}}); line({{11,2.5f},{11,7},{15.5f,7}});
         line({{7,11},{13,11}}); break;

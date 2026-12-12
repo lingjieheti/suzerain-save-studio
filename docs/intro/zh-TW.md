@@ -4,7 +4,7 @@
 
 我以前玩《Suzerain》主要靠改存檔，每次都要讀兩次檔，覺得有點麻煩，就給自己做了這個修改器。現在既可以改存檔，也可以直接在遊戲裡調整資源。開啟選項預覽後，把滑鼠移到選項上，輕按一下 **Ctrl** 就能看到已知的直接效果。我還順手做了幾個小功能，歡迎大家[提提建議](https://github.com/lingjieheti/suzerain-save-studio/issues)～
 
-[下載 Windows 10 / 11 x64 預覽版](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.25.1/SuzerainSaveStudio-0.25.1-Live-Preview-win-x64.zip)
+[下載 Windows 10 / 11 x64 預覽版](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.0/SuzerainSaveStudio-0.26.0-Live-Preview-win-x64.zip)
 
 The Neutral Lens 新增 18 個常用欄位，包括電視台預算、個人財富、壓力、收視率和人物關係。可從選檔視窗開啟第三個內建範例。
 

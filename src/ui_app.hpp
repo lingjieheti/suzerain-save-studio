@@ -4,14 +4,17 @@
 #include "resource_summary.hpp"
 #include "field_favorites.hpp"
 #include "save_backup.hpp"
+#include <unordered_map>
 // Native UI. File bytes and history are handled by the independent core modules.
-constexpr wchar_t APP_VERSION[] = L"0.25.1";
+constexpr wchar_t APP_VERSION[] = L"0.26.0";
 constexpr UINT reconcilePendingRowsMessage=WM_APP+3;
 constexpr UINT gridValidationMessage=WM_APP+4;
 enum { NAV_BASE=200, HISTORY_UNDO=220, HISTORY_REDO, CONFIRM_SAVE, PATCH_IMPORT,
        PATCH_EXPORT, BOOL_FALSE, BOOL_TRUE, COPY_KEY, BACKUP_REFRESH, BACKUP_FOLDER,
        BACKUP_RESTORE, BACKUP_CANCEL, HELP_LICENSES, HELP_USAGE, RELOAD, LANGUAGE, EXPORT_CSV, REVIEW_REVERT, APPEARANCE,
-       FIELD_FAVORITE, FILTER_FAVORITES, CLEAR_FIELD_SEARCH, SUPPORT_AUTHOR };
+       FIELD_FAVORITE, FILTER_FAVORITES, CLEAR_FIELD_SEARCH, SUPPORT_AUTHOR,
+       RESOURCE_FIRST=260, RESOURCE_LAST=RESOURCE_FIRST+2 };
+inline bool resourceControl(int id){ return id>=RESOURCE_FIRST && id<=RESOURCE_LAST; }
 #include "appearance.hpp"
 #include "glass.hpp"
 #include "interface_icons.hpp"
@@ -33,7 +36,7 @@ struct App {
     fs::path file,backupCopyTarget; int demoResource=0; std::unique_ptr<rizia::Document> doc; std::unique_ptr<rizia::EditSession> session;
     std::vector<std::string> rows; std::string selected;
     std::array<FieldPageState,6> pages;
-    std::map<std::string,FieldCaption> captions;
+    std::unordered_map<const rizia::Field*,FieldCaption> captions;
     std::vector<const rizia::Field*> allFields;
     field_favorites::Keys favorites;
     bool favoritesOnly=false;
@@ -44,12 +47,25 @@ struct App {
     std::unique_ptr<rizia::Document> backupDoc;
 } g;
 int px(int n){return MulDiv(n,g.dpi,96);}
-void place(HWND h,int x,int y,int w,int he){if(h)MoveWindow(h,px(x),px(y),px(std::max(1,w)),px(std::max(1,he)),TRUE);}
+void place(HWND h,int x,int y,int w,int he){
+    if(!h)return;
+    x=px(x);y=px(y);w=px(std::max(1,w));he=px(std::max(1,he));
+    // MoveWindow(..., TRUE) synchronously paints even unmoved children. Most
+    // controls keep their geometry while a query narrows the result list.
+    RECT current{};
+    if(GetWindowRect(h,&current)){
+        MapWindowPoints(nullptr,g.win,reinterpret_cast<POINT*>(&current),2);
+        if(current.left==x && current.top==y && current.right==x+w && current.bottom==y+he)return;
+    }
+    MoveWindow(h,x,y,w,he,TRUE);
+}
 std::map<HWND,std::wstring> uiText;
 void setText(HWND h,const std::wstring&s){if(h){uiText[h]=s;SetWindowTextW(h,tr(s).c_str());}}
 void rawText(HWND h,const std::wstring&s){if(h)SetWindowTextW(h,s.c_str());}
 HWND ctl(int id){auto it=g.controls.find(id);return it==g.controls.end()?nullptr:it->second;}
-void visible(HWND h,bool yes){if(h)ShowWindow(h,yes?SW_SHOW:SW_HIDE);}
+void visible(HWND h,bool yes){
+    if(h && bool(GetWindowLongPtrW(h,GWL_STYLE)&WS_VISIBLE)!=yes)ShowWindow(h,yes?SW_SHOW:SW_HIDE);
+}
 void visible(int id,bool yes){visible(ctl(id),yes);}
 void message(const std::wstring&s,UINT flags=MB_OK|MB_ICONINFORMATION){localizedMessageBox(g.win,s,flags);}
 const std::map<std::string,std::string>& pending(){static const std::map<std::string,std::string> empty;return g.session?g.session->pending():empty;}
@@ -67,7 +83,7 @@ void rounded(HDC dc,RECT r,COLORREF fill,COLORREF border,int radius=10){
 }
 const wchar_t* pageTitle(int);void updateCampaign();
 enum class DocumentLoad { Open, Reload };
-void layout();void refresh();void updateStatus();void showSelected();
+void layout();void refresh(bool searchOnly=false);void updateStatus();void showSelected();
 void loadDocument(const fs::path&,bool=true,DocumentLoad=DocumentLoad::Open);
 bool applyInput(bool=true,std::wstring* deferredError=nullptr);void navigate(int);void refreshBackups();void selectBackup(int);void command(int,int);
 std::map<std::string,std::string> preparedChanges();
@@ -81,9 +97,12 @@ POINT glassPointer(HWND h){
     return {(r.left+r.right)/2,(r.top+r.bottom)/2};
 }
 LRESULT CALLBACK buttonProc(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR){
+    if(m==WM_SETCURSOR && resourceControl(GetDlgCtrlID(h)) && IsWindowEnabled(h)){
+        SetCursor(LoadCursorW(nullptr,IDC_HAND));return TRUE;
+    }
     if(m==WM_ERASEBKGND){
         const auto id=GetDlgCtrlID(h);
-        if(id>=NAV_BASE && id<NAV_BASE+8)return 1;
+        if(resourceControl(id) || (id>=NAV_BASE && id<NAV_BASE+8))return 1;
     }
     if(m==WM_MOUSEMOVE){
         const bool entering=!GetPropW(h,L"RiziaHover");
@@ -94,7 +113,7 @@ LRESULT CALLBACK buttonProc(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR
         }
         const POINT position{(short)LOWORD(lp),(short)HIWORD(lp)};
         const int threshold=std::max(2,MulDiv(2,GetDpiForWindow(h),96));
-        if(entering || (glass::followsPointer() && (pointerButton!=h ||
+        if(entering || (!resourceControl(GetDlgCtrlID(h)) && glass::followsPointer() && (pointerButton!=h ||
            std::abs(position.x-pointerPosition.x)>=threshold || std::abs(position.y-pointerPosition.y)>=threshold))){
             pointerButton=h;
             pointerPosition=position;
@@ -113,6 +132,7 @@ HWND control(const wchar_t*cls,const wchar_t*txt,DWORD style,int id=0){
     uiText[h]=txt;if(id)g.controls[id]=h;SendMessageW(h,WM_SETFONT,(WPARAM)g.font,TRUE);return h;
 }
 HWND button(const wchar_t*txt,int id){auto h=control(L"BUTTON",txt,WS_TABSTOP|BS_OWNERDRAW,id);SetWindowSubclass(h,buttonProc,1,0);return h;}
+std::wstring gridCell(int row,int column);
 #include "workspace_chrome.hpp"
 #include "search_control.hpp"
 #include "appearance_menu.hpp"
@@ -275,6 +295,7 @@ void showLensRange(const rizia::Field& field,const std::string& input){
     if(g.tab==4)detail+=L"\r\n\r\n"+wide(field.key);
     if(uiText[g.desc]!=detail)setText(g.desc,detail);
 }
+void updateResourceCards();
 void updateStatus(){
     bool loaded=bool(g.doc),any=!pending().empty()||g.editingDirty;
     for(int id:std::initializer_list<int>{PRESET99,PRESET999,SAVE,PATCH_IMPORT,AUTOCAP,RELOAD})EnableWindow(ctl(id),loaded);
@@ -282,6 +303,7 @@ void updateStatus(){
         EnableWindow(ctl(PRESET99),lensPresetTarget(lensBudget).has_value());
         EnableWindow(ctl(PRESET999),lensPresetTarget(lensStress).has_value());
     }
+    if(g.tab==0)updateResourceCards();
     const bool validReview=loaded&&g.tab==5&&g.reviewError.empty();
     const bool changed=validReview&&!g.review.empty();
     EnableWindow(ctl(CONFIRM_SAVE),changed&&!g.demoResource&&g.backupCopyTarget.empty());
@@ -304,12 +326,16 @@ void setColumns(const std::vector<std::pair<std::wstring,int>>&columns){
     for(size_t i=0;i<4;++i){LVCOLUMNW c{};c.mask=LVCF_TEXT|LVCF_WIDTH;auto title=i<columns.size()?tr(columns[i].first):L"";c.pszText=title.data();c.cx=i<columns.size()?px(columns[i].second):0;ListView_SetColumn(g.grid,(int)i,&c);}
     header=ListView_GetHeader(g.grid);if(header)SetWindowSubclass(header,headerProc,1,0);
 }
-void rowText(int r,int c,const std::wstring&s){auto translated=tr(s);ListView_SetItemText(g.grid,r,c,translated.data());}
-void addRow(int index,const std::vector<std::wstring>&values){
-    if(values.empty())return;
-    LVITEMW item{};item.mask=LVIF_TEXT;item.iItem=index;item.pszText=const_cast<wchar_t*>(values[0].c_str());
-    ListView_InsertItem(g.grid,&item);
-    for(size_t i=1;i<values.size();++i)ListView_SetItemText(g.grid,index,(int)i,const_cast<wchar_t*>(values[i].c_str()));
+// The common control owns the selection and scrolling, while our model owns
+// the text. Replacing a search result never inserts one native item per field.
+void setGridRows(size_t count,int selected){
+    ListView_SetItemState(g.grid,-1,0,LVIS_SELECTED|LVIS_FOCUSED);
+    ListView_SetItemCountEx(g.grid,static_cast<int>(count),0);
+    ListView_SetSelectionMark(g.grid,selected);
+    if(selected>=0){
+        ListView_SetItemState(g.grid,selected,LVIS_SELECTED|LVIS_FOCUSED,LVIS_SELECTED|LVIS_FOCUSED);
+        ListView_EnsureVisible(g.grid,selected,FALSE);
+    }
 }
 void showSelected(){
     g.gridValidationError.clear();
@@ -399,17 +425,20 @@ bool applyInput(bool redraw,std::wstring* deferredError){
     if(!g.doc||g.selected.empty()||!g.editingDirty||g.tab>=5)return true;
     if(!stageInput(*g.session,deferredError))return false;
     g.editingDirty=false;
-    if(redraw)refresh();
-    else{
-        const auto row=std::find(g.rows.begin(),g.rows.end(),g.selected);
-        if(row!=g.rows.end()){
-            const auto value=pending().find(g.selected);
-            rowText(int(row-g.rows.begin()),2,value==pending().end()?L"—":displayValue(value->second,g.doc->find(g.selected)->is_bool,i18n::language));
-            if(g.changedOnly && value==pending().end())
-                PostMessageW(g.win,reconcilePendingRowsMessage,0,0);
-        }
-        updatePreviewCount();updateStatus();
+    // Editing a value leaves the search index and the row order untouched.
+    // Preserve the ListView and scroll offset, even with thousands of fields.
+    const auto value=pending().find(g.selected);
+    const bool leavingFilter=g.changedOnly && value==pending().end();
+    if(redraw && leavingFilter){refresh();return true;}
+    const auto row=std::find(g.rows.begin(),g.rows.end(),g.selected);
+    if(row!=g.rows.end()){
+        const auto index=static_cast<int>(row-g.rows.begin());
+        ListView_RedrawItems(g.grid,index,index);
+        if(leavingFilter)PostMessageW(g.win,reconcilePendingRowsMessage,0,0);
     }
+    updatePreviewCount();
+    if(redraw)showSelected();
+    else updateStatus();
     return true;
 }
 bool discardIfNeeded(){
@@ -428,12 +457,13 @@ void reconcilePendingRows(){
             refresh();
             return;
         }
-        g.populating=true;
         g.rows.erase(g.rows.begin()+i);
-        ListView_DeleteItem(g.grid,i);
-        g.populating=false;
     }
     if(count!=g.rows.size()){
+        const auto row=std::find(g.rows.begin(),g.rows.end(),g.selected);
+        g.populating=true;
+        setGridRows(g.rows.size(),row==g.rows.end()?-1:static_cast<int>(row-g.rows.begin()));
+        g.populating=false;
         RedrawWindow(g.grid,nullptr,nullptr,RDW_INVALIDATE|RDW_ALLCHILDREN);
         if(g.rows.empty())layout();
     }
@@ -444,8 +474,7 @@ void showGridValidationError(){
     if(warning.empty() || !g.editingDirty || g.tab>=5)return;
     const auto row=std::find(g.rows.begin(),g.rows.end(),g.selected);
     if(row==g.rows.end())return;
-    // A vetoed native selection can still move the focus rectangle. Restore both
-    // state bits after the notification, without replacing the player's draft.
+    // Restore both state bits after the native move without replacing the draft.
     g.populating=true;
     ListView_SetItemState(g.grid,-1,0,LVIS_SELECTED|LVIS_FOCUSED);
     const auto index=static_cast<int>(row-g.rows.begin());
@@ -500,6 +529,66 @@ std::wstring fileTimeText(const fs::path&p,std::wstring stamp={}){
     if(stamp.empty())stamp=save_backup::lastWriteStamp(p);
     return stamp.empty()?L"未知时间":formatLocalStamp(stamp);
 }
+// Document::fields is immutable. These pointers expire together with the
+// sorted rows on reload. A language change also invalidates all captions.
+FieldCaption& captionFor(const rizia::Field& field){
+    auto& caption=g.captions[&field];
+    if(caption.label.empty())caption.label=label(field.key);
+    return caption;
+}
+std::wstring gridCell(int row,int column){
+    if(row<0)return {};
+    if(g.tab==6){
+        if(static_cast<size_t>(row)>=g.backups.size())return {};
+        const auto& backup=g.backups[row];
+        switch(column){
+            case 0:return fileTimeText(backup.path,backup.timestamp);
+            case 1:return std::to_wstring((backup.size+1023)/1024)+L" KB";
+            case 2:return backup.path.filename().wstring();
+            default:return {};
+        }
+    }
+    if(!g.doc || static_cast<size_t>(row)>=g.rows.size())return {};
+    const auto& key=g.rows[row];
+    const auto* field=g.doc->find(key);
+    if(!field)return {};
+    switch(column){
+        case 0:{
+            const auto& title=captionFor(*field).label;
+            return g.tab<5 && g.favorites.count(key)?L"★  "+title:title;
+        }
+        case 1:return displayValue(field->value,field->is_bool,i18n::language);
+        case 2:{
+            const auto& changes=g.tab==5?g.review:pending();
+            const auto it=changes.find(key);
+            return it==changes.end()?L"—":displayValue(it->second,field->is_bool,i18n::language);
+        }
+        case 3:return g.tab==5?L"":tr(field->is_bool?L"开关":L"数值");
+        default:return {};
+    }
+}
+// LVS_OWNERDATA delegates native type-to-select to the parent. Search the
+// actual localized titles, including any star prefix as in a regular ListView.
+int findGridItem(const NMLVFINDITEMW& request){
+    const auto& info=request.lvfi;
+    if(!(info.flags&LVFI_STRING) || !info.psz || !*info.psz)return -1;
+    const int count=static_cast<int>(g.tab==6?g.backups.size():g.rows.size());
+    const int start=std::clamp(request.iStart,0,count);
+    const int limit=info.flags&LVFI_WRAP?count:count-start;
+    // Comctl32 sends LVFI_SUBSTRING (0x0004) for type-to-select. Some
+    // MinGW headers only define LVFI_PARTIAL.
+    constexpr UINT substring=0x0004;
+    const bool prefix=(info.flags&(LVFI_PARTIAL|substring))!=0;
+    const int length=static_cast<int>(wcslen(info.psz));
+    for(int offset=0;offset<limit;++offset){
+        const int row=(start+offset)%count;
+        const auto title=gridCell(row,0);
+        if(static_cast<int>(title.size())<length ||
+           (!prefix && static_cast<int>(title.size())!=length))continue;
+        if(CompareStringOrdinal(title.data(),length,info.psz,length,TRUE)==CSTR_EQUAL)return row;
+    }
+    return -1;
+}
 std::array<const char*,3> campaignMetricKeys(){
     if(isNeutralLens())return {lensWealth,lensBudget,lensStress};
     if(isRizia())return {riziaResources[0].stock,riziaResources[1].stock,riziaResources[2].stock};
@@ -528,13 +617,10 @@ void refreshBackups(){
     fs::path keep=(g.backupIndex>=0&&g.backupIndex<(int)g.backups.size())?g.backups[g.backupIndex].path:fs::path();
     g.backups.clear();g.backupIndex=-1;g.backupDoc.reset();
     if(g.doc&&!g.demoResource)g.backups=save_backup::list(g.file,MAX_FILE);
-    g.populating=true;ListView_DeleteAllItems(g.grid);g.rows.clear();setColumns({{L"备份时间",180},{L"大小",72},{L"原档备份",std::max(170,g.tableW-260)}});
-    for(size_t i=0;i<g.backups.size();++i){const auto&b=g.backups[i];addRow((int)i,{fileTimeText(b.path,b.timestamp),std::to_wstring((b.size+1023)/1024)+L" KB",b.path.filename().wstring()});if(b.path==keep)g.backupIndex=(int)i;}
+    g.populating=true;g.rows.clear();setColumns({{L"备份时间",180},{L"大小",72},{L"原档备份",std::max(170,g.tableW-260)}});
+    for(size_t i=0;i<g.backups.size();++i)if(g.backups[i].path==keep)g.backupIndex=static_cast<int>(i);
     if(g.backupIndex<0&&!g.backups.empty())g.backupIndex=0;
-    if(g.backupIndex>=0){
-        ListView_SetItemState(g.grid,g.backupIndex,LVIS_SELECTED|LVIS_FOCUSED,LVIS_SELECTED|LVIS_FOCUSED);
-        ListView_EnsureVisible(g.grid,g.backupIndex,FALSE);
-    }
+    setGridRows(g.backups.size(),g.backupIndex);
     g.populating=false;selectBackup(g.backupIndex);
 }
 void appendFieldRows(){
@@ -548,15 +634,12 @@ void appendFieldRows(){
     const auto* first=firstKey?g.doc->find(firstKey):nullptr;
     const auto key=field_search::pastedKey(query);
     const auto terms=key.text.empty()?field_search::terms(query):std::vector<std::wstring>{};
-    const auto number=tr(L"数值"), toggle=tr(L"开关");
     auto append=[&](const rizia::Field& field,std::wstring_view epaQualifier={}){
         if(!key.text.empty() && !key.matches(field.key))return;
         if(g.tab==4&&g.favoritesOnly&&!g.favorites.count(field.key))return;
-        const auto change=pending().find(field.key);
-        if(g.changedOnly&&change==pending().end())return;
-        auto& caption=g.captions[field.key];
-        if(caption.label.empty())caption.label=label(field.key);
+        if(g.changedOnly&&!pending().count(field.key))return;
         if(!terms.empty() && &field!=first){
+            auto& caption=captionFor(field);
             if(caption.searchText.empty()){
                 auto search=caption.label+L"|"+wide(field.key);
                 const auto aliases = resourceSearchAliases(field.key);
@@ -572,10 +655,7 @@ void appendFieldRows(){
             }
             if(!field_search::matches(caption.searchText,terms,epaQualifier))return;
         }
-        const auto staged=change==pending().end()?L"—":displayValue(change->second,field.is_bool,i18n::language);
         g.rows.push_back(field.key);
-        addRow((int)g.rows.size()-1,{(g.favorites.count(field.key)?L"★  ":L"")+caption.label,displayValue(field.value,field.is_bool,i18n::language),
-                                    staged,field.is_bool?toggle:number});
     };
     if(first)append(*first);
     // A signed guide token locates the total only. Bare units also keep any
@@ -586,6 +666,7 @@ void appendFieldRows(){
             if(const auto* field=g.doc->find(key.text)){append(*field);return;}
         }
         if(g.allFields.empty()){
+            g.allFields.reserve(g.doc->fields.size());
             for(const auto& field:g.doc->fields)g.allFields.push_back(&field);
             std::sort(g.allFields.begin(),g.allFields.end(),[](const auto* a,const auto* b){return a->key<b->key;});
         }
@@ -642,19 +723,19 @@ void showReviewSelection(){
     else rawText(g.desc,targetText);
 }
 
-void refresh(){
+void refresh(bool searchOnly){
     if(g.tab!=5)updatePreviewCount();
     if(g.tab==6){refreshBackups();layout();return;}
     if(g.tab==7){layout();updateStatus();return;}
     const int previous=ListView_GetNextItem(g.grid,-1,LVNI_SELECTED);
-    g.populating=true;SendMessageW(g.grid,WM_SETREDRAW,FALSE,0);ListView_DeleteAllItems(g.grid);g.rows.clear();
+    g.populating=true;SendMessageW(g.grid,WM_SETREDRAW,FALSE,0);g.rows.clear();
     if(g.tab==5){
         g.review=reviewChanges(&g.reviewError);
         g.previewCount=g.review.size();
         setColumns({{L"将修改的项目",std::max(220,g.tableW-210)},{L"原值",95},{L"保存为",105}});
-        for(const auto&[k,v]:g.review){g.rows.push_back(k);addRow((int)g.rows.size()-1,{label(k),displayValue(g.doc->find(k)->value,g.doc->find(k)->is_bool,i18n::language),displayValue(v,g.doc->find(k)->is_bool,i18n::language)});}
+        for(const auto& item:g.review)g.rows.push_back(item.first);
     }else{
-        setColumns({{L"项目",std::max(205,g.tableW-230)},{L"原值",82},{L"待保存",88},{L"类型",56}});
+        if(!searchOnly)setColumns({{L"项目",std::max(205,g.tableW-230)},{L"原值",82},{L"待保存",88},{L"类型",56}});
         appendFieldRows();
     }
     auto& state=g.pages[g.tab];
@@ -666,14 +747,10 @@ void refresh(){
     }
     g.selected=keep==g.rows.end()?"":*keep;
     if(state.preferred.empty())state.preferred=g.selected;
-    if(keep!=g.rows.end()){
-        const auto at=(int)(keep-g.rows.begin());
-        ListView_SetItemState(g.grid,at,LVIS_SELECTED|LVIS_FOCUSED,LVIS_SELECTED|LVIS_FOCUSED);
-        ListView_EnsureVisible(g.grid,at,FALSE);
-    }
+    setGridRows(g.rows.size(),keep==g.rows.end()?-1:static_cast<int>(keep-g.rows.begin()));
     SendMessageW(g.grid,WM_SETREDRAW,TRUE,0);InvalidateRect(g.grid,nullptr,TRUE);g.populating=false;
-    if(g.tab<5)showSelected();else showReviewSelection();
-    layout();updateStatus();
+    if(g.tab<5)showSelected();else{showReviewSelection();updateStatus();}
+    layout();
 }
 void setHelp(){
     std::wstring s;
@@ -686,8 +763,9 @@ void setHelp(){
         L"Ctrl+L  选择存档     Ctrl+O  手动打开\r\n"
         L"Ctrl+S  修改预览     Ctrl+F  搜索字段\r\n"
         L"Ctrl+R  重新载入     Ctrl+Z / Y  撤销 / 重做\r\n"
+        L"Ctrl+1 / 2 / 3  定位资源并编辑\r\n"
         L"Enter  应用输入\r\n\r\n"
-        L"0.25.1 Preview · Windows 10 / 11 x64\r\n"
+        L"0.26.0 Preview · Windows 10 / 11 x64\r\n"
         L"未完成游戏读档验证。";
     std::wstring crlf;for(wchar_t c:s){if(c==L'\n'&&(crlf.empty()||crlf.back()!=L'\r'))crlf+=L'\r';crlf+=c;}setText(g.helpText,crlf);SendMessageW(g.helpText,EM_SETSEL,0,0);SendMessageW(g.helpText,EM_SCROLLCARET,0,0);
 }
@@ -960,6 +1038,7 @@ void exportCSV(){
     if(!GetSaveFileNameW(&o))return;
     writeFieldCsv(fs::path(buffer.data()));toast(L"CSV exported.");
 }
+#include "resource_cards.hpp"
 #include "workspace_view.hpp"
 LRESULT CALLBACK editProc(HWND w,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR){
     if(m==WM_GETDLGCODE){auto flags=DefSubclassProc(w,m,wp,lp);auto*msg=(MSG*)lp;return (wp==VK_RETURN||(msg&&msg->wParam==VK_RETURN))?flags|DLGC_WANTALLKEYS:flags;}
@@ -989,10 +1068,11 @@ void createControls(){
     for(int i=0;i<8;++i)button(nav[i],NAV_BASE+i);
     rawText(button(L"",SUPPORT_AUTHOR),sponsor_text::get(sponsor_text::Key::Title));
     g.path=control(L"STATIC",L"未打开存档",SS_PATHELLIPSIS|SS_NOTIFY|SS_NOPREFIX);g.meta=control(L"STATIC",L"",SS_ENDELLIPSIS|SS_NOPREFIX);
+    for(int id=RESOURCE_FIRST;id<=RESOURCE_LAST;++id)button(L"",id);
     g.search=control(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL,SEARCH);
     button(L"清除搜索",CLEAR_FIELD_SEARCH);
     button(L"只看待保存",FILTER_CHANGED);button(L"只看收藏",FILTER_FAVORITES);button(L"导入方案",PATCH_IMPORT);
-    g.grid=control(WC_LISTVIEWW,L"",WS_TABSTOP|LVS_REPORT|LVS_SINGLESEL|LVS_SHOWSELALWAYS|LVS_SHAREIMAGELISTS,GRID);
+    g.grid=control(WC_LISTVIEWW,L"",WS_TABSTOP|LVS_REPORT|LVS_OWNERDATA|LVS_SINGLESEL|LVS_SHOWSELALWAYS|LVS_SHAREIMAGELISTS,GRID);
     SetWindowSubclass(g.grid,fieldGridProc,1,0);
     configureSearchField(g.search,g.grid,L"搜索项目或存档字段");
     SetWindowTheme(g.grid,Theme::dark()?L"DarkMode_Explorer":L"Explorer",nullptr);
@@ -1020,6 +1100,7 @@ void createControls(){
     enableHints();fonts();layout();refresh();
 }
 void command(int id,int code){
+    if(resourceControl(id)){focusResource(id-RESOURCE_FIRST);return;}
     if(id==SUPPORT_AUTHOR && code==BN_CLICKED){sponsor::show(g.win);return;}
     if(id==APPEARANCE&&code==BN_CLICKED){applyAppearanceCommand(pickAppearance(g.win,ctl(APPEARANCE)));return;}
     if(id==LANGUAGE&&code==CBN_SELCHANGE){changeLanguage();return;}
@@ -1027,7 +1108,7 @@ void command(int id,int code){
     if(id==SEARCH&&code==EN_CHANGE&&!g.populating&&g.tab<5){
         if(applyInput(false)){
             g.pages[g.tab].query=textOf(g.search);
-            refresh();
+            refresh(true);
         }else{
             g.populating=true;rawText(g.search,g.pages[g.tab].query);g.populating=false;
             SetFocus(g.edit);SendMessageW(g.edit,EM_SETSEL,0,-1);
@@ -1074,7 +1155,7 @@ void command(int id,int code){
         // Updating just the selected label leaves an uncommitted value in its
         // input control until the player actually applies or navigates away.
         int row=ListView_GetNextItem(g.grid,-1,LVNI_SELECTED);
-        if(row>=0)rowText(row,0,(remove?L"":L"★  ")+label(g.selected));
+        if(row>=0)ListView_RedrawItems(g.grid,row,row);
         setText(ctl(FIELD_FAVORITE),remove?L"收藏字段":L"取消收藏");
         InvalidateRect(ctl(FIELD_FAVORITE),nullptr,FALSE);
         break;
@@ -1153,19 +1234,27 @@ LRESULT CALLBACK windowProc(HWND w,UINT m,WPARAM wp,LPARAM lp){
             reinterpret_cast<NMTTDISPINFOW*>(lp)->lpszText=caption.data();return 0;
         }
         if(n->idFrom==GRID){
-        if(n->code==LVN_ITEMCHANGING&&!g.populating&&g.tab<5){
-            auto*x=(NMLISTVIEW*)lp;
-            if((x->uChanged&LVIF_STATE)&&((x->uOldState^x->uNewState)&LVIS_SELECTED)){
-                if(!g.gridValidationError.empty())return TRUE;
-                if(!applyInput(false,&g.gridValidationError)){
-                    PostMessageW(w,gridValidationMessage,0,0);
-                    return TRUE;
-                }
+        if(n->code==LVN_GETDISPINFOW){
+            auto& item=reinterpret_cast<NMLVDISPINFOW*>(lp)->item;
+            if((item.mask&LVIF_TEXT) && item.pszText && item.cchTextMax>0){
+                const auto text=gridCell(item.iItem,item.iSubItem);
+                lstrcpynW(item.pszText,text.c_str(),item.cchTextMax);
             }
+            return 0;
         }
+        if(n->code==LVN_ODFINDITEMW)return findGridItem(*reinterpret_cast<NMLVFINDITEMW*>(lp));
         if(n->code==LVN_ITEMCHANGED&&!g.populating){
             const auto*x=(NMLISTVIEW*)lp;
             if(!(x->uChanged&LVIF_STATE)||!((x->uOldState^x->uNewState)&LVIS_SELECTED))return 0;
+            // A virtual ListView omits LVN_ITEMCHANGING. Validate the previous
+            // draft before adopting either half of a native selection change.
+            if(g.tab<5){
+                if(!g.gridValidationError.empty())return 0;
+                if(!applyInput(false,&g.gridValidationError)){
+                    PostMessageW(w,gridValidationMessage,0,0);
+                    return 0;
+                }
+            }
             const int selected=ListView_GetNextItem(g.grid,-1,LVNI_SELECTED);
             if(g.tab==6){selectBackup(selected);return 0;}
             if(g.tab<=5){
@@ -1200,6 +1289,7 @@ LRESULT CALLBACK windowProc(HWND w,UINT m,WPARAM wp,LPARAM lp){
     }}catch(const std::exception&e){message(L"操作没有完成。\r\n\r\n"+wide(e.what()),MB_OK|MB_ICONERROR);}catch(...){message(L"操作没有完成。请重新打开存档后重试。",MB_OK|MB_ICONERROR);}return DefWindowProcW(w,m,wp,lp);
 }
 bool handleEditorShortcut(WPARAM key, HWND focus){
+    if(key>='1' && key<='3' && !(GetKeyState(VK_MENU)&0x8000))return focusResource(int(key-'1'));
     switch(key){
     case 'O': command(OPEN,0); return true;
     case 'S':

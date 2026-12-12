@@ -16,7 +16,9 @@ struct State {
     HIMAGELIST rowHeight{};
     std::vector<fs::path> roots;
     rizia::discovery::Result result;
-    std::vector<size_t> rows;
+    std::vector<size_t> rows, order;
+    int sortColumn=4;
+    bool descending=true;
     fs::path choice;
     fs::path preferredPath;
     int chosenDemo=0, appearanceIndex=-1, finishIndex=-1;
@@ -176,7 +178,7 @@ inline void layout(State& s){
     const int columns=tableWidth-20;
     // Slot type and campaign name share the second line and a native subitem.
     // Date and time occupy separate lines so both stay visible at compact widths.
-    int widths[]={0,columns>=510?90:84,0,columns>=510?56:48,columns>=510?109:98};
+    int widths[]={0,columns>=570?121:columns>=510?90:84,0,columns>=510?59:52,columns>=510?109:98};
     widths[0]=std::max(108,columns-widths[1]-widths[2]-widths[3]-widths[4]);
     for(int i=0;i<5;++i)ListView_SetColumnWidth(s.list,i,s.scale(widths[i]));
     s.positioning=false;
@@ -190,13 +192,37 @@ inline void selection(State& s,bool remember=false){
     rawText(s.path,valid?s.result.saves[s.rows[i]].path.wstring():L"");
 }
 #include "save_query.hpp"
+// Discovery returns newest first. Cache an independent ordering for each
+// header click, so typing in the filter never repeats a sort or touches disk.
+inline void orderSaves(State& s){
+    const auto& saves=s.result.saves;
+    s.order.clear();
+    for(size_t i=0;i<saves.size();++i)s.order.push_back(i);
+    if(s.sortColumn==4 && s.descending)return;
+    std::vector<std::wstring> labels;
+    if(s.sortColumn==0 || s.sortColumn==1){
+        labels.reserve(saves.size());
+        for(const auto& save:saves)labels.push_back(s.sortColumn==0?save.path.filename().wstring():campaignLabel(save.story));
+    }
+    std::stable_sort(s.order.begin(),s.order.end(),[&](size_t a,size_t b){
+        if(s.descending)std::swap(a,b);
+        if(s.sortColumn==4)return saves[a].mtime<saves[b].mtime;
+        if(s.sortColumn==3){
+            const auto x=lensInteger(saves[a].turn),y=lensInteger(saves[b].turn);
+            if(bool(x)!=bool(y))return s.descending?!x:bool(x); // Unknown turns go last in both directions.
+            return x<y;
+        }
+        return CompareStringOrdinal(labels[a].c_str(),-1,labels[b].c_str(),-1,TRUE)==CSTR_LESS_THAN;
+    });
+}
 inline void fill(State& s){
     // Seed the first available result once; only an explicit selection replaces it.
     const auto& keep=s.preferredPath;
     s.populating=true;SendMessageW(s.list,WM_SETREDRAW,FALSE,0);ListView_DeleteAllItems(s.list);s.rows.clear();
     const auto query=parseSaveQuery(textOf(s.filter));
     int at=-1;auto campaign=(int)SendMessageW(s.campaign,CB_GETCURSEL,0,0);
-    for(size_t n=0;n<s.result.saves.size();++n){const auto& save=s.result.saves[n];
+    if(s.order.size()!=s.result.saves.size())orderSaves(s);
+    for(size_t n:s.order){const auto& save=s.result.saves[n];
         if((campaign==1&&save.story!="StoryPack_Main")||(campaign==2&&save.story!="StoryPack_Rizia")||
            (campaign==3&&save.story!=rizia::kNeutralLensStory))continue;
         auto name=save.path.filename().wstring();
@@ -219,7 +245,7 @@ inline void fill(State& s){
     SendMessageW(s.list,WM_SETREDRAW,TRUE,0);InvalidateRect(s.list,nullptr,TRUE);s.populating=false;
     selection(s,s.preferredPath.empty());
     std::wstring status;
-    if(s.rows.size()!=s.result.saves.size() || s.rows.empty())status=std::to_wstring(s.rows.size())+L" / "+std::to_wstring(s.result.saves.size());
+    if(s.sortColumn!=4 || !s.descending || s.rows.size()!=s.result.saves.size() || s.rows.empty())status=std::to_wstring(s.rows.size())+L" / "+std::to_wstring(s.result.saves.size());
     else status=std::to_wstring(s.rows.size())+L" 个存档 · 最新在前";
     if(s.result.truncated)status+=L" · 已到搜索上限";
     else if(s.result.errors)status+=L" · 部分文件无法读取";
@@ -235,7 +261,7 @@ inline void start(State& s){
     HWND focus=GetFocus();
     if(focus==s.refresh || focus==s.add || focus==s.open || focus==s.list)
         SetFocus(s.filter);
-    s.stop();s.cancel.store(false);s.done.store(false);s.error.clear();s.result={};s.rows.clear();
+    s.stop();s.cancel.store(false);s.done.store(false);s.error.clear();s.result={};s.rows.clear();s.order.clear();
     s.populating=true;ListView_DeleteAllItems(s.list);s.populating=false;s.busy=true;
     layoutSearch(s);
     setText(s.status,L"");setText(s.path,L"");setText(s.empty,L"正在搜索…");
@@ -389,7 +415,22 @@ inline INT_PTR CALLBACK proc(HWND w,UINT m,WPARAM wp,LPARAM lp){
                 if(row>=0 && row==selected(s))selection(s,true);
                 return TRUE;
             }
-            if(n->code==NM_DBLCLK){PostMessageW(w,WM_COMMAND,IDOK,0);return TRUE;}
+            if(n->code==LVN_COLUMNCLICK && !s.busy && !s.populating){
+                const int column=reinterpret_cast<NMLISTVIEW*>(lp)->iSubItem;
+                if(column==0 || column==1 || column==3 || column==4){
+                    s.descending=s.sortColumn==column?!s.descending:column>=3;
+                    s.sortColumn=column;
+                    orderSaves(s);
+                    fill(s);
+                    InvalidateRect(ListView_GetHeader(s.list),nullptr,FALSE);
+                }
+                return TRUE;
+            }
+            if(n->code==NM_DBLCLK){
+                const int item=reinterpret_cast<NMITEMACTIVATE*>(lp)->iItem;
+                if(!s.busy && item>=0 && item==selected(s))PostMessageW(w,WM_COMMAND,IDOK,0);
+                return TRUE;
+            }
             if(n->code==LVN_KEYDOWN&&reinterpret_cast<NMLVKEYDOWN*>(lp)->wVKey==VK_RETURN){PostMessageW(w,WM_COMMAND,IDOK,0);return TRUE;}
         }break;}
         case WM_SIZE:layout(s);return TRUE;

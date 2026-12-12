@@ -81,16 +81,25 @@ namespace UnityEngine
         public TextAnchor alignment;
         public TextClipping clipping;
         public GUIStyleState normal = new();
-        public Vector2 CalcSize(GUIContent content) =>
-            new(content.text.Split('\n').Max(s => s.Length) * fontSize * .62f, fontSize * 1.2f);
-        public float CalcHeight(GUIContent content, float width) =>
-            content.text.Split('\n').Sum(s => Math.Max(1, MathF.Ceiling(s.Length * fontSize * .62f / width))) * fontSize * 1.2f;
+        public static int Measurements;
+        public Vector2 CalcSize(GUIContent content)
+        {
+            Measurements++;
+            return new(content.text.Split('\n').Max(s => s.Length) * fontSize * .62f, fontSize * 1.2f);
+        }
+        public float CalcHeight(GUIContent content, float width)
+        {
+            Measurements++;
+            return content.text.Split('\n').Sum(s => Math.Max(1, MathF.Ceiling(s.Length * fontSize * .62f / width))) * fontSize * 1.2f;
+        }
         public void Draw(Rect area, GUIContent content, bool hover, bool active, bool on, bool focused) =>
             GUI.Labels.Add((content.text, area, normal.textColor));
     }
     public static class Object { public static void Destroy(object obj) { } }
+    public class GUISkin { }
     public static class GUI
     {
+        public static GUISkin skin = new();
         public static int depth;
         public static Color color, contentColor;
         public static readonly List<(string text, Rect area, Color ink)> Labels = new();

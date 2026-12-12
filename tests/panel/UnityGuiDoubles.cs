@@ -33,7 +33,7 @@ namespace UnityEngine
     public enum SystemLanguage { English, Chinese, ChineseTraditional, ChineseSimplified }
     public static class Application { public static SystemLanguage systemLanguage; }
     public enum EventType { Layout, Repaint, KeyDown, KeyUp, MouseDown, MouseUp, ScrollWheel, Used }
-    public enum KeyCode { None, F8, Escape, Tab, Space, Return, KeypadEnter }
+    public enum KeyCode { None, F8, Escape, Tab, Space, Return, KeypadEnter, UpArrow, DownArrow }
     public enum TextAnchor { MiddleCenter, MiddleLeft, MiddleRight }
     public enum FontStyle { Normal, Bold }
     public enum TextClipping { Clip }
@@ -71,6 +71,7 @@ namespace UnityEngine
     public class GUIStyleState { public Color textColor; }
     public class GUIStyle
     {
+        public static int Measurements;
         public Font font;
         public int fontSize;
         public FontStyle fontStyle;
@@ -80,7 +81,11 @@ namespace UnityEngine
         public TextClipping clipping;
         public TextAnchor alignment;
         public Vector2 contentOffset;
-        public Vector2 CalcSize(GUIContent content) => new(content.text.Length * fontSize * .57f, fontSize);
+        public Vector2 CalcSize(GUIContent content)
+        {
+            ++Measurements;
+            return new(content.text.Length * fontSize * .57f, fontSize);
+        }
     }
     public class GUISettings { public Color cursorColor, selectionColor; }
     public class GUISkin { public readonly GUISettings settings = new(); }

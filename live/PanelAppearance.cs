@@ -14,6 +14,8 @@ internal sealed class PanelAppearance
     internal readonly Color Background, Surface, Border, Text, Muted, Accent, AccentHover,
         OnAccent, Selection, TextSelection, Hover, Success, SuccessSurface, Warning, WarningSurface;
     internal readonly Color GlassFace, RailFace, Rim;
+    // Match the desktop editor's campaign cards, including a missing field in a partial read.
+    internal readonly Color Gold, Violet, Teal;
     private readonly int glintStrength, tint;
     private Texture2D sheen;
 
@@ -42,6 +44,9 @@ internal sealed class PanelAppearance
         SuccessSurface = Shade(successSurface);
         Warning = Shade(warning);
         WarningSurface = Shade(warningSurface);
+        Gold = Shade(dark ? 0xE7BF89 : 0x804D21);
+        Violet = Shade(dark ? 0xC7B1EA : 0x68488B);
+        Teal = Shade(dark ? 0x91D3C3 : 0x27685D);
         GlassFace = Shade(background, 238);
         RailFace = Shade(selection, 171);
         Rim = Shade(dark ? 0xA5BCD3 : 0x526575, dark ? (byte)104 : (byte)80);

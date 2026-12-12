@@ -33,6 +33,7 @@ inline void symbol(const State& s,HDC dc,int id,int x,int y,COLORREF color){
     switch (id) {
         case BROWSE: case ADD_FOLDER: icon=Symbol::Folder; break;
         case RESCAN: icon=Symbol::Reload; break;
+        case FILTER: icon=Symbol::Search; break;
         case DEMO_MAIN: icon=Symbol::Inventory; break;
         case DEMO_RIZIA: icon=Symbol::Crown; break;
         case LIVE_MODE: icon=Symbol::Pulse; break;
@@ -85,10 +86,12 @@ inline void drawBackdrop(const State& s,HDC dc,const RECT& client){
         ::fill(dc,split,glass::mix(Theme::line,Theme::muted,.2));
     }
     if(!s.stacked){
-        RECT demo{};GetWindowRect(s.riziaDemo,&demo);
-        MapWindowPoints(nullptr,s.win,reinterpret_cast<POINT*>(&demo),2);
-        RECT divider{demo.left+s.scale(52),demo.top,demo.right-s.scale(9),demo.top+1};
-        ::fill(dc,divider,Theme::line);
+        for(HWND action:{s.riziaDemo,s.lensDemo}){
+            RECT demo{};GetWindowRect(action,&demo);
+            MapWindowPoints(nullptr,s.win,reinterpret_cast<POINT*>(&demo),2);
+            RECT divider{demo.left+s.scale(52),demo.top,demo.right-s.scale(9),demo.top+1};
+            ::fill(dc,divider,Theme::line);
+        }
     }
     if(!IsRectEmpty(&s.headingIcon))archiveMark(s,dc);
     const int inset=material?s.library.left:0;
@@ -337,7 +340,16 @@ inline LRESULT CALLBACK header(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_
             if(cell.right<=cell.left)continue;
             wchar_t name[96]{};HDITEMW item{};item.mask=HDI_TEXT;item.pszText=name;item.cchTextMax=96;Header_GetItem(h,i,&item);
             cell.left+=s.scale(9)+(i==0?fileIconInset(s):0);cell.right-=s.scale(3);
-            lettering(dc,name,cell,s.small,Theme::muted,DT_LEFT);
+            if(i==s.sortColumn){
+                const int x=cell.right-s.scale(6),y=(cell.top+cell.bottom)/2;
+                const int delta=s.scale(2)*(s.descending?1:-1);
+                auto pen=CreatePen(PS_SOLID,std::max(1,s.scale(1)),Theme::accentInk);
+                auto old=SelectObject(dc,pen);
+                MoveToEx(dc,x-s.scale(4),y-delta,nullptr);LineTo(dc,x,y+delta);LineTo(dc,x+s.scale(4),y-delta);
+                SelectObject(dc,old);DeleteObject(pen);
+                cell.right=x-s.scale(6);
+            }
+            lettering(dc,name,cell,s.small,i==s.sortColumn?Theme::accentInk:Theme::muted,DT_LEFT);
         }
         EndPaint(h,&ps);return 0;
     }
@@ -400,6 +412,19 @@ inline LRESULT drawRow(State& s,NMLVCUSTOMDRAW& d){
                 RECT detail=cell;detail.top=midY;
                 lettering(d.nmcd.hdc,secondary,detail,s.small,Theme::muted,DT_LEFT);
                 cell.bottom=midY+s.scale(3);
+            }
+        }
+        if(column==1 && caption==L"The Neutral Lens" && textWidth(d.nmcd.hdc,caption,s.font)>cell.right-cell.left)
+            caption=L"TNL";
+        if(column==3 && !caption.empty()){
+            const int width=textWidth(d.nmcd.hdc,caption,s.number)+s.scale(16);
+            if(width<=cell.right-cell.left){
+                const int cy=(cell.top+cell.bottom)/2;
+                RECT badge{cell.left,cy-s.scale(11),cell.left+width,cy+s.scale(11)};
+                const auto tint=selected?Theme::panel:Theme::head;
+                surface(s,d.nmcd.hdc,badge,tint,tint,13);
+                lettering(d.nmcd.hdc,caption,badge,s.number,selected?Theme::accentInk:Theme::text,DT_CENTER);
+                continue;
             }
         }
         if(column==4&&caption.size()==20&&caption.compare(10,2,L"  ")==0){

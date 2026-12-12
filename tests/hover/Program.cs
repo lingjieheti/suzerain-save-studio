@@ -83,6 +83,22 @@ internal static class Program
         Frame(Child(row));
         Check(Shows("Choice effects", "Government budget +2") && ChoicePath.Calls == 1,
             "Moving within the same choice keeps its preview without repeating traversal");
+        int measured = GUIStyle.Measurements;
+        int raycasts = Input.Queries;
+        float start = GUI.Labels[0].area.x;
+        for (int i = 1; i <= 120; ++i) Frame(label, x: 413 + i);
+        Check(GUIStyle.Measurements == measured && Input.Queries == raycasts + 120 && GUI.Labels[0].area.x != start,
+            "Pointer motion repositions the preview and revalidates its target without remeasuring");
+        Screen.width -= 10;
+        Frame(label);
+        Check(GUIStyle.Measurements == measured + 3, "Resizing remeasures the visible card");
+        GUI.skin = new GUISkin();
+        Frame(label);
+        Check(GUIStyle.Measurements == measured + 6, "A new skin remeasures the visible card");
+        Frame(label, chinese: true);
+        Check(GUIStyle.Measurements == measured + 9 && Shows("选项结果", "政府预算 +2"),
+            "Language changes remeasure fresh preview text");
+        Screen.width += 10;
         Tap(label, key: KeyCode.RightControl);
         Check(Hidden, "Another tap hides the same choice");
         Tap(label, key: KeyCode.RightControl);
