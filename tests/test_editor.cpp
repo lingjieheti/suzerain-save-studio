@@ -1118,8 +1118,9 @@ void testBackupRefreshAndRestore(const fs::path& sample){
     loadDocumentBytes(original,target,0);
     navigate(6);
     const int count=std::max(1,ListView_GetCountPerPage(g.grid))+5;
+    const auto backupBytes=original+"\n";
     for(int i=0;i<count;++i)
-        fs::copy_file(sample,folder/(L"Active.json.slot-"+std::to_wstring(i)+L".bak"));
+        std::ofstream(folder/(L"Active.json.slot-"+std::to_wstring(i)+L".bak"),std::ios::binary)<<backupBytes;
     command(BACKUP_REFRESH,0);
     check(static_cast<int>(g.backups.size())==count,"Backup history extends beyond one page");
     const int last=count-1;
@@ -1136,6 +1137,20 @@ void testBackupRefreshAndRestore(const fs::path& sample){
     auto cancelShown=[]{return (GetWindowLongPtrW(ctl(BACKUP_CANCEL),GWL_STYLE)&WS_VISIBLE)!=0;};
     command(BACKUP_RESTORE,0);
     check(g.restoreArmed && cancelShown(),"The first restore click shows its cancel action");
+    SetFocus(ctl(BACKUP_CANCEL));
+    command(BACKUP_CANCEL,BN_CLICKED);
+    check(!g.restoreArmed && !cancelShown() && GetFocus()==g.grid && g.backupIndex==last &&
+          ListView_GetNextItem(g.grid,-1,LVNI_SELECTED)==last && readFile(target)==original && readFile(selected)==backupBytes,
+          "Cancelling returns to the same backup without writing either file");
+    SendMessageW(g.grid,WM_KEYDOWN,VK_UP,1);
+    check(g.backupIndex==last-1 && !g.restoreArmed,"An arrow previews the adjacent backup after cancellation");
+    SendMessageW(g.grid,WM_KEYDOWN,VK_DOWN,1);
+    check(g.backupIndex==last,"The original backup remains reachable by keyboard");
+    command(BACKUP_RESTORE,0);
+    SetFocus(ctl(BACKUP_REFRESH));
+    command(BACKUP_CANCEL,BN_CLICKED);
+    check(!g.restoreArmed && GetFocus()==ctl(BACKUP_REFRESH),"Cancellation preserves focus on another backup action");
+    command(BACKUP_RESTORE,0);
     std::ofstream(selected,std::ios::binary|std::ios::app).put('\n');
     const auto timer=SetTimer(nullptr,0,50,dismissValidationWarning);
     check(timer!=0,"Install a timer to dismiss the changed-backup warning");
@@ -2427,6 +2442,40 @@ void testReviewShortcut(const fs::path& sample) {
     SendMessageW(GetFocus(),WM_KEYDOWN,selected==g.rows.front()?VK_DOWN:VK_UP,1);
     check(g.selected!=selected && GetFocus()==g.grid && pending()==edits && readFile(sample)==source,
           "An arrow immediately inspects the other change without altering the save or pending values");
+    SetFocus(ctl(UNDOALL));
+    command(UNDOALL,BN_CLICKED);
+    check(g.rows.empty() && GetFocus()==ctl(HISTORY_UNDO) && IsWindowEnabled(ctl(HISTORY_UNDO)),
+          "Clearing all changes focuses the available undo action");
+    command(HISTORY_UNDO,BN_CLICKED);
+    check(GetFocus()==g.grid && g.rows.size()==2 && pending()==edits,
+          "Undoing Clear All returns the restored changes to keyboard inspection");
+    const auto restored=g.selected;
+    SendMessageW(g.grid,WM_KEYDOWN,restored==g.rows.front()?VK_DOWN:VK_UP,1);
+    check(g.selected!=restored && pending()==edits,"Arrow keys immediately move between restored changes");
+    SetFocus(ctl(REVIEW_REVERT));
+    command(REVIEW_REVERT,BN_CLICKED);
+    check(g.rows.size()==1 && g.selected==g.rows.front() && GetFocus()==g.grid &&
+          ListView_GetNextItem(g.grid,-1,LVNI_FOCUSED|LVNI_SELECTED)==0,
+          "Reverting one of two changes focuses the remaining selected row");
+    SetFocus(ctl(REVIEW_REVERT));
+    command(REVIEW_REVERT,BN_CLICKED);
+    check(g.review.empty() && GetFocus()==ctl(HISTORY_UNDO) && IsWindowEnabled(ctl(HISTORY_UNDO)),
+          "Reverting the last change focuses Undo");
+    command(HISTORY_UNDO,BN_CLICKED);
+    check(g.rows.size()==1 && g.selected==g.rows.front() && GetFocus()==g.grid,
+          "Undo restores the last reverted change and focuses its row");
+
+    loadDocumentBytes(source,sample,0);
+    g.session->applyBatch({{budget,"31"}});
+    navigate(5);
+    check(handleEditorShortcut('Z',GetFocus()) && g.rows.empty() && !IsWindowEnabled(ctl(HISTORY_UNDO)) &&
+          GetFocus()==ctl(HISTORY_REDO),"Undoing the only staged edit from the grid makes Redo keyboard-ready");
+    command(HISTORY_REDO,BN_CLICKED);
+    check(g.selected==budget && GetFocus()==g.grid && g.review.at(budget)=="31",
+          "Redoing the only edit from its action restores keyboard inspection");
+    SetFocus(ctl(NAV_BASE+5));
+    check(handleEditorShortcut('Z',GetFocus()) && g.rows.empty() && GetFocus()==ctl(NAV_BASE+5) &&
+          readFile(sample)==source,"History commands preserve other available keyboard focus and leave the save intact");
 }
 
 void testReview(const fs::path& path){
@@ -2467,6 +2516,14 @@ void testReview(const fs::path& path){
     selectRow(cap);command(REVIEW_REVERT,0);
     check(g.reviewError.empty()&&g.review.at(cap)=="99"&&IsWindowEnabled(ctl(CONFIRM_SAVE)),
           "Removing an explicit cap override restores normal automatic adjustment");
+    selectRow(cap);
+    SetFocus(ctl(REVIEW_REVERT));
+    command(REVIEW_REVERT,BN_CLICKED);
+    check(g.rows.empty() && pending().empty() && GetFocus()==ctl(HISTORY_UNDO),
+          "Reverting the last linked resource and automatic cap focuses Undo");
+    command(HISTORY_UNDO,BN_CLICKED);
+    check(g.rows.size()==2 && g.review.count(stock) && g.review.count(cap) && GetFocus()==g.grid,
+          "Undoing the linked reversion restores both review rows to keyboard inspection");
 }
 }
 

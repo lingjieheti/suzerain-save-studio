@@ -14,7 +14,7 @@
 
 在选档窗口底部或编辑器左侧点 **赞助作者**，可离线查看微信赞赏码、PayPal 和 USDT 收款码。USDT 使用 **TRON（TRC20）** 网络。
 
-**[下载 v0.26.0 Windows 完整包](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.0/SuzerainSaveStudio-0.26.0-Live-Preview-win-x64.zip)** · [发布说明与 SHA-256](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.26.0) · [♡ 赞助作者](SPONSOR.md)
+**[下载 v0.26.1 Windows 完整包](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.1/SuzerainSaveStudio-0.26.1-Live-Preview-win-x64.zip)** · [发布说明与 SHA-256](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.26.1) · [♡ 赞助作者](SPONSOR.md)
 
 ![液态玻璃外观的 Windows 编辑器，里奇亚内置示例显示预算、权威和能源](docs/images/rizia-workspace.png)
 
@@ -70,13 +70,13 @@
 
 按 **Ctrl+L** 重开选档器，会选中正在编辑的存档。比如你选了第 3 回合，临时搜第 5 回合再清除搜索，就会回到第 3 回合。如果你在结果里点选了另一份存档，清除搜索会保留这次选择。
 
-`Ctrl+O` 手动打开，`Ctrl+F` 搜索，`Ctrl+S` 打开修改预览，按 ↑ / ↓ 逐项核对原值和新值。编辑历史支持撤销与重做。备份保存在原档同目录的 `.rizia-backups` 文件夹。
+`Ctrl+O` 手动打开，`Ctrl+F` 搜索，`Ctrl+S` 打开修改预览，按 ↑ / ↓ 逐项核对原值和新值。撤回最后一项后，直接按空格即可撤销。备份保存在原档同目录的 `.rizia-backups` 文件夹。
 
 侧栏的「使用指南」可切换指南与组件许可。顶部带底色的一侧是当前页。按 **Tab** 移到正文后，可用 **Page Down / Page Up** 翻页。[查看指南界面](docs/images/help-navigation.png)
 
 ## 兼容性与验证
 
-v0.26.0 的高级字段列表按需读取单元格，修改单项时保留滚动位置。我们用 4,096 个字段的合成存档测试搜索和清除筛选，并在模拟战役中检查了实时面板和选项提示。新版插件尚未在真实战役中运行。[查看本版验证和计时结果](VALIDATION.md)
+v0.26.1 改进了用键盘核对修改和取消备份恢复的操作。v0.26.0 的高级字段列表按需读取单元格，修改单项时保留滚动位置。我们用 4,096 个字段的合成存档测试搜索和清除筛选，并在模拟战役中检查了实时面板和选项提示。v0.26.0 插件仍待真实战役验证。[Windows 验证和计时结果](VALIDATION.md)
 
 此前已对 15 个索德兰和 6 个里奇亚存档进行只读验证，并在 Windows 桌面使用合成数据测试保存与恢复。已检查的真实存档版本为 `3.1.0.1.175` 和 `3.1.0.1.137`。桌面编辑器改动数值后重新进游戏读档的效果仍待验证。内置示例用于练习编辑流程。[字段依据](docs/FIELD-EVIDENCE.md) · [语言覆盖](docs/LANGUAGES.md)
 

@@ -2,6 +2,12 @@
 
 首次调研于 2026 年 11 月 21 日，11 月 24 日补充大量文件中定位最近存档的案例。以下记录可以回看原帖、产品说明和公开实现。样本来自公开讨论，能说明玩家遇到了哪些问题，无法估计问题在全体玩家中的发生率。
 
+## 2026 年 12 月 13 日 · 用键盘连续核对修改
+
+一位 Steam 玩家能在游戏的读档列表找到通关档，却没能把它导入里奇亚。另一位 Reddit 玩家描述了为比较棋局选项而反复读档的经历。两帖都涉及重新选择进度，前一帖的导入原因仍未确定。[Steam 的通关档导入讨论](https://steamcommunity.com/app/1207650/discussions/0/570430867770684300/) · [Reddit 的棋局讨论](https://www.reddit.com/r/suzerain/comments/1ye0187/im_drawing_everything_in_chess/)
+
+键盘辅助模组 Suzerain Access 的作者在 v1.2.3 修复了按 Enter 关闭界面后的错误语音提示。我们据此检查了修改器自身的键盘操作。在 v0.26.0 的 Windows 下载包中，取消恢复或撤回最后一项修改后，再按 Tab 都会跳到语言菜单。v0.26.1 将这两步的焦点分别放回备份列表和「撤销」。[Suzerain Access 作者的更新记录](https://github.com/hasajaza/Suzerain-access-/releases/tag/v1.2.3)
+
 ## 2026 年 12 月 6 日 · 找到 The Neutral Lens 存档并核对资源上限
 
 一位玩家用 `TNL` 称呼新 DLC，提到自己几次玩到第四、五回合都遇到预算耗尽、压力过高的问题。另一位玩家给出电视台预算、个人财富以及两者上限各自对应的存档键。这些帖子说明玩家怎样称呼战役、想核对哪些数值。[玩家的第四、五回合经历](https://www.reddit.com/r/suzerain/comments/1yckl5y/how_do_you_win_the_tnl_dlc/) · [玩家整理的存档键](https://www.reddit.com/r/suzerain/comments/1yc4z74/for_those_wondering_i_found_the_variables_for/)
