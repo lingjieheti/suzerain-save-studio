@@ -6,7 +6,7 @@
 #include "save_backup.hpp"
 #include <unordered_map>
 // Native UI. File bytes and history are handled by the independent core modules.
-constexpr wchar_t APP_VERSION[] = L"0.26.0";
+constexpr wchar_t APP_VERSION[] = L"0.26.1";
 constexpr UINT reconcilePendingRowsMessage=WM_APP+3;
 constexpr UINT gridValidationMessage=WM_APP+4;
 enum { NAV_BASE=200, HISTORY_UNDO=220, HISTORY_REDO, CONFIRM_SAVE, PATCH_IMPORT,
@@ -752,6 +752,22 @@ void refresh(bool searchOnly){
     if(g.tab<5)showSelected();else{showReviewSelection();updateStatus();}
     layout();
 }
+void refreshAfterReviewAction(int action){
+    const auto focus=GetFocus();
+    const bool review=g.tab==5;
+    const bool wasEmpty=g.rows.empty();
+    refresh();
+    if(!review || !focus || !IsChild(g.win,focus))return;
+    const bool actingHere=focus==g.grid || focus==ctl(action);
+    // A removed row can leave an enabled Revert button pointing at a different
+    // edit. Let the player inspect the replacement before acting on it.
+    const bool inspect=actingHere && (action==REVIEW_REVERT || wasEmpty!=g.rows.empty());
+    if(!inspect && IsWindowEnabled(focus))return;
+    if(!g.rows.empty())SetFocus(g.grid);
+    else if(IsWindowEnabled(ctl(HISTORY_UNDO)))SetFocus(ctl(HISTORY_UNDO));
+    else if(IsWindowEnabled(ctl(HISTORY_REDO)))SetFocus(ctl(HISTORY_REDO));
+    else SetFocus(ctl(NAV_BASE+5));
+}
 void setHelp(){
     std::wstring s;
     if(g.licenseMode){auto inst=GetModuleHandleW(nullptr);auto r=FindResourceW(inst,MAKEINTRESOURCEW(201),RT_RCDATA);if(r){auto data=LoadResource(inst,r);auto p=(const char*)LockResource(data);if(p)s=wide(std::string(p,SizeofResource(inst,r)));}}
@@ -765,7 +781,7 @@ void setHelp(){
         L"Ctrl+R  重新载入     Ctrl+Z / Y  撤销 / 重做\r\n"
         L"Ctrl+1 / 2 / 3  定位资源并编辑\r\n"
         L"Enter  应用输入\r\n\r\n"
-        L"0.26.0 Preview · Windows 10 / 11 x64\r\n"
+        L"0.26.1 Preview · Windows 10 / 11 x64\r\n"
         L"未完成游戏读档验证。";
     std::wstring crlf;for(wchar_t c:s){if(c==L'\n'&&(crlf.empty()||crlf.back()!=L'\r'))crlf+=L'\r';crlf+=c;}setText(g.helpText,crlf);SendMessageW(g.helpText,EM_SETSEL,0,0);SendMessageW(g.helpText,EM_SCROLLCARET,0,0);
 }
@@ -1129,7 +1145,7 @@ void command(int id,int code){
     case UNDOONE:if(g.session&&!g.selected.empty()){g.session->revertField(g.selected);g.editingDirty=false;refresh();}break;
     case REVIEW_REVERT:{
         const auto key=reviewRevertKey();
-        if(!key.empty()&&g.session->revertField(key)){refresh();toast(L"已撤回所选修改");}
+        if(!key.empty()&&g.session->revertField(key)){refreshAfterReviewAction(id);toast(L"已撤回所选修改");}
         break;
     }
     case BOOL_FALSE:case BOOL_TRUE:
@@ -1160,14 +1176,22 @@ void command(int id,int code){
         InvalidateRect(ctl(FIELD_FAVORITE),nullptr,FALSE);
         break;
     }
-    case HISTORY_UNDO:if(g.session){if(g.editingDirty){g.editingDirty=false;showSelected();}else g.session->undo();refresh();toast(L"已撤销上一步修改");}break;
-    case HISTORY_REDO:if(g.session&&!g.editingDirty){g.session->redo();refresh();toast(L"已重做上一步修改");}break;
-    case UNDOALL:if(g.session){g.session->clearChanges();g.editingDirty=false;refresh();toast(L"待保存项已清空，点击“撤销”可恢复");}break;
+    case HISTORY_UNDO:if(g.session){if(g.editingDirty){g.editingDirty=false;showSelected();}else g.session->undo();refreshAfterReviewAction(id);toast(L"已撤销上一步修改");}break;
+    case HISTORY_REDO:if(g.session&&!g.editingDirty){g.session->redo();refreshAfterReviewAction(id);toast(L"已重做上一步修改");}break;
+    case UNDOALL:if(g.session){g.session->clearChanges();g.editingDirty=false;refreshAfterReviewAction(id);toast(L"待保存项已清空，点击“撤销”可恢复");}break;
     case SAVE:navigate(5);break;case CONFIRM_SAVE:saveDocument(false);break;case SAVEAS:saveDocument(true);break;
     case PATCH_IMPORT:patchFile(false);break;case PATCH_EXPORT:patchFile(true);break;
     case BACKUP_REFRESH:refreshBackups();layout();break;
     case BACKUP_FOLDER:if(!g.file.empty()){auto p=g.file.parent_path()/L".rizia-backups";if(fs::exists(p))ShellExecuteW(g.win,L"open",p.c_str(),nullptr,nullptr,SW_SHOWNORMAL);else toast(L"首次保存后将创建备份目录");}break;
-    case BACKUP_RESTORE:restoreSelected();break;case BACKUP_CANCEL:g.restoreArmed=false;setText(ctl(BACKUP_RESTORE),L"恢复这份备份");visible(BACKUP_CANCEL,false);toast(L"已取消恢复");break;
+    case BACKUP_RESTORE:restoreSelected();break;
+    case BACKUP_CANCEL:
+        if(!g.restoreArmed)break;
+        g.restoreArmed=false;
+        setText(ctl(BACKUP_RESTORE),L"恢复这份备份");
+        if(GetFocus()==ctl(BACKUP_CANCEL))SetFocus(g.grid);
+        visible(BACKUP_CANCEL,false);
+        toast(L"已取消恢复");
+        break;
     case HELP_USAGE:case HELP_LICENSES:
         g.licenseMode=id==HELP_LICENSES;
         setHelp();

@@ -1,6 +1,16 @@
-# v0.26.0 Preview — Windows validation
+# Windows validation
 
-## Resource cards and long field lists
+## v0.26.1 — Keyboard focus in Review and Backups
+
+In the public v0.26.0 Windows ZIP, we opened a synthetic Sordland save, staged one edit and used the keyboard to revert it. Review was empty and the next Tab went to the language menu. Canceling an armed backup restore had the same result. We reproduced both at 1200 × 790 and 680 × 485 DIP.
+
+In the v0.26.1 ZIP at both sizes, reverting one of two edits focused the remaining row. Reverting the last row focused Undo. Pressing Space brought the edit back and focused its row. Clearing two edits and undoing restored both. Canceling a restore returned focus to the selected backup. The source and backup kept their original bytes and modification times throughout these workflows. We also exercised the focus transitions with Chinese and English controls in all four themes using a build with isolated appearance preferences.
+
+The new backup focus regression failed against the v0.26.0 source and passed with the fix. All 11 local native suites passed, including 2,124 editor checks and 65 synthetic file I/O checks. They cover a linked Rizia resource and its automatic cap, keyboard history from another control and moving between backups after cancellation. Local tests skipped symlink creation and the hosted runner's clipboard check. Both packaging tests passed. The optional live plugin is the same binary as in v0.26.0. This week's game-related checks used simulated campaigns.
+
+## v0.26.0 — Resource cards, long field lists and the live panel
+
+### Resource cards and long field lists
 
 The native editor tests cover the resource shortcuts, inventory and cap changes, missing limits, picker sorting and the selected save. In a 4,096-row Advanced list, the Windows control returned the correct values for an off-screen row. Typing the first letter of a distant field selected it. Filtering to a single field and then a different single field showed the corresponding values each time. Clearing the filter restored the selected row. Tests also exercised invalid drafts, review, undo and redo.
 
@@ -18,7 +28,7 @@ The synthetic Sordland save contained the budget and 4,095 numbered fields. We s
 
 All 11 local native suites passed, including 2,107 editor checks. The local environment skipped symlink creation and live clipboard access. Both packaging tests passed.
 
-## Optional live panel and choice previews
+### Optional live panel and choice previews
 
 The plugin was built using Suzerain 4.0 bindings. Simulated campaigns and controls covered keyboard adjustments, draft differences, reverting a draft and canceling confirmation when a resource or its bounds changed.
 

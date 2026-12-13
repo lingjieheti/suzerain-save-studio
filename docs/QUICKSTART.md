@@ -28,6 +28,8 @@
 
 勾选「只看待保存」可集中核对已改的字段。把某项改回存档原值，再选下一行，列表就会移除已还原的项目。按「撤销」可以找回刚才的修改。
 
+在「修改预览」撤回一项后，如果还有其他修改，可以直接用 **↑ / ↓** 继续核对。撤回最后一项后，焦点会移到「撤销」，按 **空格** 即可找回刚才的修改。在备份页按「取消恢复」后，可直接用方向键选择另一份备份。
+
 要重做刚撤销的字段修改，可以点窗口底部的“重做”。如果光标还在搜索框，也可以先按 **↓** 进入结果列表，再按 **Ctrl+Y**。在数值框里把草稿改回当前值，之前的重做记录仍然可用。
 
 在侧栏打开「使用指南」，可以切换指南和组件许可。用 **Tab** 移到正文，看到焦点边框后，按 **Page Down** 或 **Page Up** 翻页。按 **Tab** 继续，按 **Shift+Tab** 返回上一个控件。
@@ -83,6 +85,8 @@ To follow public opinion between decisions, search **Advanced** for `PO` and sel
 The Zille War v1.0.0 uses Suzerain Modding Kit v2.4, which stores additional progress under `moddingkit/`. Automatic discovery skips that companion directory when listing main saves. Studio's Save As and Restore handle the selected main JSON. To copy or roll back a complete modded run, keep its main save and matching mod save from the same point in time. We verified the file operations using synthetic saves. [Modding Kit backup guide](https://github.com/suzerain-modding/suzerain-modding-kit/blob/v2.4/docs/guides/user/back-up-saves.md)
 
 To redo a field change, click **Redo** at the bottom of the editor. From the search box, you can also press **↓** to focus the results, then **Ctrl+Y**.
+
+After reverting a change in **Review**, use the arrow keys to inspect the remaining rows. Reverting the last row focuses **Undo**. Press **Space** to bring that change back. On the backups page, canceling a restore returns focus to the list so you can use the arrow keys to choose another backup.
 
 Open **Help** in the sidebar and choose **Help** or **Licenses**. Press **Tab** until the reading area has a focus ring, then use **Page Down** and **Page Up** to read. Press **Tab** to move on or **Shift+Tab** to go back.
 
