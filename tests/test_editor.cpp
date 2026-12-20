@@ -2216,8 +2216,14 @@ void testIndustryExpansionSearch(const fs::path& mainFixture) {
                   "The inspector names the selected row and retains its full save key");
             check(textOf(g.desc).find(tr(L"类型")+L" · "+tr(L"开关"))!=std::wstring::npos,
                   "The advanced details identify the selected decision or policy as a switch");
-            if(hostedClipboardAvailable() && std::string_view(sector.policySuffix)=="Automotive"){
+            if(std::string_view(sector.policySuffix)=="Automotive"){
                 SendMessageW(ctl(COPY_KEY),BM_CLICK,0,0);
+                MSG click{};
+                check(PeekMessageW(&click,g.win,WM_APP+1,WM_APP+1,PM_REMOVE) &&
+                      click.wParam==MAKEWPARAM(COPY_KEY,BN_CLICKED) && reinterpret_cast<HWND>(click.lParam)==ctl(COPY_KEY),
+                      "The copy button queues its own command for the selected field");
+                if(!hostedClipboardAvailable())continue;
+                DispatchMessageW(&click);
                 check(OpenClipboard(g.win)!=0,"Open the hosted clipboard after using Copy field name");
                 const auto data=GetClipboardData(CF_UNICODETEXT);
                 const auto copied=data?static_cast<const wchar_t*>(GlobalLock(data)):nullptr;

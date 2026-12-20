@@ -10,7 +10,7 @@ In the v0.26.2 packaged editor, searching for `Agricultural Industry` showed **F
 
 We measured the eight titles in each of the eleven languages in a 680 × 485 DIP Windows window at 192 DPI. The first version with short labels still clipped 16 of the 88 selected-row titles. After adapting the column widths and shortening the Russian electronics policy title, all 88 fitted in both the list and the inspector. Resizing restored the type column in the wide layout. The field's type and raw key were also available in the keyboard-readable details.
 
-The local native suites passed, including 2,215 editor checks, along with both packaging tests. Local runs skipped symlink creation and reserved clipboard access for the hosted Windows runner. The live plugin in the ZIP matches v0.26.1 byte for byte. This release was tested with synthetic saves and simulated campaigns. In-game behavior on Suzerain 4.0.0 build 220 remains unverified.
+The local native suites passed, including 2,217 editor checks, along with both packaging tests. Local runs skipped symlink creation and reserved clipboard access for the hosted Windows runner. The live plugin in the ZIP matches v0.26.1 byte for byte. This release was tested with synthetic saves and simulated campaigns. In-game behavior on Suzerain 4.0.0 build 220 remains unverified.
 
 ## v0.26.1 — Keyboard focus in Review and Backups
 
