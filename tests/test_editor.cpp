@@ -1438,15 +1438,30 @@ void testTypography(const fs::path& path) {
     SetWindowPos(g.win,nullptr,0,0,px(680),px(630),SWP_NOMOVE|SWP_NOZORDER);
     for (int language=0;language<static_cast<int>(std::size(i18n::names));++language) {
         i18n::setLanguage(language);fonts();
-        for (int tab : {0,5}) {
+        for (int tab : {0,4,5}) {
             navigate(tab);
             for (int col : {1,2}) {
                 const auto heading=tr(col==1?L"原值":tab==5?L"保存为":L"待保存");
                 check(ListView_GetColumnWidth(g.grid,col)>=typography::width(dc,g.small,heading)+px(16),
                       "Original and proposed value headings fit in the compact table");
             }
+            if(tab==4)
+                check(ListView_GetColumnWidth(g.grid,0)>=px(180) || ListView_GetColumnWidth(g.grid,3)==0,
+                      "Compact Advanced gives the field name priority over its type column");
         }
     }
+    i18n::setLanguage(9);fonts();navigate(4);
+    SetWindowTextW(g.search,L"[\"RiziaDLC.Resources_Budget\"]");
+    check(g.selected=="RiziaDLC.Resources_Budget" && ListView_GetColumnWidth(g.grid,3)==0 &&
+          textOf(g.desc).find(tr(L"类型")+L" · "+tr(L"数值"))!=std::wstring::npos,
+          "Narrow Russian search keeps the numeric type in the selected field details");
+    SetFocus(g.grid);dialogTab(false);
+    check(GetFocus()==g.desc,"Keyboard navigation reaches the selected field type");
+    SendMessageW(g.desc,EM_SETSEL,1,5);
+    SetWindowPos(g.win,nullptr,0,0,px(1200),px(790),SWP_NOMOVE|SWP_NOZORDER);
+    check(ListView_GetColumnWidth(g.grid,3)>0 && GetFocus()==g.desc &&
+          SendMessageW(g.desc,EM_GETSEL,0,0)==MAKELONG(1,5),
+          "A wider Advanced page restores Type without resetting the selection in the details");
     i18n::setLanguage(2);fonts();
     SetWindowPos(g.win,nullptr,0,0,px(1160),px(770),SWP_NOMOVE|SWP_NOZORDER);
     for (int theme=0;theme<Theme::count;++theme) {
@@ -2174,6 +2189,79 @@ void testPerTurnGuideSearch(const fs::path& path) {
     check(g.rows.empty(),"A signed guide amount does not expose a foreign-campaign total");
 }
 
+void testIndustryExpansionSearch(const fs::path& mainFixture) {
+    i18n::setLanguage(2);
+    const auto bytes=readFile(mainFixture);
+    loadDocumentBytes(bytes,mainFixture,0);
+    navigate(4);
+    const std::string decision="BaseGame.Decision_Turn08_IndustrialExpansion_";
+    const std::string policy="BaseGame.Policy_Economy_IndustrialExpansion_";
+    struct Sector { const char* decisionSuffix; const char* policySuffix; const wchar_t* name; };
+    constexpr Sector sectors[]={
+        {"Agricultural","Agricultural",L"agricultural industry"},
+        {"Automative","Automotive",L"automotive industry"},
+        {"Electronics","Electronics",L"electronics industry"},
+        {"Military","Military",L"military industry"}
+    };
+    for(const auto& sector:sectors) {
+        const std::vector<std::string> expected={decision+sector.decisionSuffix,policy+sector.policySuffix};
+        SetWindowTextW(g.search,sector.name);
+        check(g.rows==expected,"The industry name locates its two saved fields");
+        SetWindowTextW(g.search,(std::wstring(L"Expand ")+sector.name).c_str());
+        check(g.rows==expected,"The full expansion option locates its decision and policy");
+        check(gridCell(0,0)!=gridCell(1,0),"Decision and policy have different list captions");
+        for(int row=0;row<2;++row){
+            selectRow(expected[row]);
+            check(textOf(g.name)==gridCell(row,0) && textOf(g.desc).find(wide(expected[row]))!=std::wstring::npos,
+                  "The inspector names the selected row and retains its full save key");
+            check(textOf(g.desc).find(tr(L"类型")+L" · "+tr(L"开关"))!=std::wstring::npos,
+                  "The advanced details identify the selected decision or policy as a switch");
+            if(hostedClipboardAvailable() && std::string_view(sector.policySuffix)=="Automotive"){
+                SendMessageW(ctl(COPY_KEY),BM_CLICK,0,0);
+                check(OpenClipboard(g.win)!=0,"Open the hosted clipboard after using Copy field name");
+                const auto data=GetClipboardData(CF_UNICODETEXT);
+                const auto copied=data?static_cast<const wchar_t*>(GlobalLock(data)):nullptr;
+                const bool correct=copied && wide(expected[row])==copied;
+                if(copied)GlobalUnlock(data);
+                CloseClipboard();
+                check(correct,"The copy button copies the original automotive key including its saved spelling");
+            }
+        }
+    }
+    SetWindowTextW(g.search,L"Agricultural");
+    check(std::find(g.rows.begin(),g.rows.end(),"BaseGame.Policy_Economy_AgriculturalZone")!=g.rows.end(),
+          "Searching for agriculture alone still includes the agricultural zone");
+    SetWindowTextW(g.search,L"industry AGRICULTURAL policy");
+    check(g.rows==std::vector<std::string>{policy+"Agricultural"},"A policy qualifier narrows the industry search");
+    SetWindowTextW(g.search,L"Agricultural Industry Military");
+    check(g.rows.empty(),"An unrelated industry choice does not match agricultural expansion");
+    SetWindowTextW(g.search,L"Automative");
+    check(g.rows==std::vector<std::string>{decision+"Automative"} && textOf(g.name)==L"Auto decision",
+          "The original decision key spelling finds the short English caption");
+    SetWindowTextW(g.search,L"[\"BaseGame.Policy_Economy_IndustrialExpansion_Automotive\"]=true");
+    check(g.rows==std::vector<std::string>{policy+"Automotive"} && pending().empty() && !g.session->canUndo() &&
+          g.doc->render({})==bytes,"An exact assignment locates the policy without staging a change");
+
+    for(int language:{0,1}){
+        i18n::setLanguage(language);
+        g.captions.clear();
+        const auto oldName=advancedZhLabel(policy+"Automotive");
+        SetWindowTextW(g.search,(language==1?i18n::traditional(oldName):oldName).c_str());
+        check(g.rows==std::vector<std::string>{policy+"Automotive"} && textOf(g.name)==tr(L"汽车扩张政策"),
+              "The former Chinese caption finds the short policy title in either writing system");
+    }
+    const std::string partial=R"({"currentStoryPack":"StoryPack_Main","variables":"Variable={)"
+        R"([\"BaseGame.Decision_Turn08_IndustrialExpansion_Military\"]=true,)"
+        R"([\"BaseGame.Decision_Turn08_IndustrialExpansion_MilitaryBonus\"]=false,)"
+        R"([\"BaseGame.ExpandMilitaryIndustryFund\"]=2}"})";
+    loadDocumentBytes(partial,{},0);
+    navigate(4);
+    SetWindowTextW(g.search,L"expand military industry");
+    check(g.rows==std::vector<std::string>{decision+"Military","BaseGame.ExpandMilitaryIndustryFund"},
+          "A partial save retains a literal match and excludes the missing policy and lookalike decision");
+    i18n::setLanguage(0);
+}
+
 void testEpaGuideSearch(const fs::path& mainFixture) {
     i18n::setLanguage(0);
     const auto bytes=readFile(mainFixture);
@@ -2567,6 +2655,7 @@ int main(int argc,char** argv){
         testGuidePrefixSearch(fs::u8path(argv[2]));
         testResourceSearch(fs::u8path(argv[2]));
         testPerTurnGuideSearch(fs::u8path(argv[2]));
+        testIndustryExpansionSearch(fs::u8path(argv[1]).parent_path()/"fixture_all_main.json");
         testEpaGuideSearch(fs::u8path(argv[1]).parent_path()/"fixture_all_main.json");
         testPublicOpinionSearch();
         testPatchImport(fs::u8path(argv[1]));

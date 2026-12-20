@@ -24,6 +24,8 @@
 
 在索德兰的「高级字段」搜索 `EPA`，可找到这份存档中的能源保护法政策与第三回合决策记录。输入 `EPA 49%` 可查看键名标明 49% 的记录，输入 `EPA repeal` 可查看标记为废除的记录。右侧说明会显示选中项的原始字段名。
 
+想查索德兰的工业扩张，可在「高级字段」按 **Ctrl+F**，粘贴攻略中的 `Expand automotive industry`。简体中文列表会显示「汽车扩张决策」和「汽车扩张政策」，选中一行可查看或复制原始字段名。农业、电子或军工可以分别搜 `Agricultural Industry`、`Electronics Industry` 或 `Military Industry`。搜索只会列出当前存档已有的字段。
+
 在里奇亚的“资源与经济”或“高级字段”中，输入 `APT`（每回合权威）、`BPT`（每回合预算）或 `EPT`（每回合能源）。例如攻略里写了 `+3Apt`，把这段文字粘到搜索框，就能对照存档里的每回合权威净变化。搜索只定位字段，游戏结算时可能重新计算这个汇总值。
 
 勾选「只看待保存」可集中核对已改的字段。把某项改回存档原值，再选下一行，列表就会移除已还原的项目。按「撤销」可以找回刚才的修改。
@@ -77,6 +79,8 @@ To recover an earlier save, press **Ctrl+O** and select its `.bak` file, or drag
 To find character relationships, open the Rizia sample’s **Advanced** tab, press **Ctrl+F**, and paste `[\"RiziaDLC.Relations_`. The results include the relationship fields for Vina and Hugo.
 
 In a Sordland save, search **Advanced** for `EPA` to find its Energy Protection Act policy and turn-three decision fields. Try `EPA 49%` for records explicitly marked 49 percent, or `EPA repeal` for removal flags. Select a row to see its original field name in the description.
+
+To look up industrial expansion, press **Ctrl+F** in **Advanced** and paste `Expand automotive industry`. Select **Auto decision** or **Auto policy** to inspect or copy its original save key. You can also search `Agricultural Industry`, `Electronics Industry` or `Military Industry`. Results depend on which fields are present in your save.
 
 In Rizia, search Resources or Advanced for `APT` (authority per turn), `BPT` (budget per turn), or `EPT` (energy per turn). Pasting `+3Apt` from a guide finds the saved net authority change. The search leaves the value as recorded in your save. The game may recalculate it at settlement.
 

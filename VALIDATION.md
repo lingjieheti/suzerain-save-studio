@@ -1,5 +1,17 @@
 # Windows validation
 
+## v0.26.2 — Finding an industrial expansion option
+
+In the public v0.26.1 Windows ZIP, we opened the [synthetic Sordland save](tests/fixture_all_main.json) and searched Advanced in English. The four guide phrases for expanding agricultural, automotive, electronics and military industry each returned zero rows, with or without the word *Expand*. Searching for the raw agricultural decision and policy keys returned one row apiece. At 680 × 485 DIP, the list cut off the sector name in both keys.
+
+The new index associates each guide phrase with the two exact keys for that sector. The automotive decision retains the original spelling `Automative`. Regression tests cover a partial save missing its policy field, a similarly named decision, an independent matching field and pasted raw-key assignments. They also check that a search alone leaves the document and edit history untouched.
+
+In the v0.26.2 packaged editor, searching for `Agricultural Industry` showed **Farm decision** and **Farm policy**. We used the keyboard to select the policy, stage a change, inspect it in Review and revert it. The synthetic source kept its original contents. [Compact Windows screenshot](docs/images/industry-search.png)
+
+We measured the eight titles in each of the eleven languages in a 680 × 485 DIP Windows window at 192 DPI. The first version with short labels still clipped 16 of the 88 selected-row titles. After adapting the column widths and shortening the Russian electronics policy title, all 88 fitted in both the list and the inspector. Resizing restored the type column in the wide layout. The field's type and raw key were also available in the keyboard-readable details.
+
+The local native suites passed, including 2,215 editor checks, along with both packaging tests. Local runs skipped symlink creation and reserved clipboard access for the hosted Windows runner. The live plugin in the ZIP matches v0.26.1 byte for byte. This release was tested with synthetic saves and simulated campaigns. In-game behavior on Suzerain 4.0.0 build 220 remains unverified.
+
 ## v0.26.1 — Keyboard focus in Review and Backups
 
 In the public v0.26.0 Windows ZIP, we opened a synthetic Sordland save, staged one edit and used the keyboard to revert it. Review was empty and the next Tab went to the language menu. Canceling an armed backup restore had the same result. We reproduced both at 1200 × 790 and 680 × 485 DIP.

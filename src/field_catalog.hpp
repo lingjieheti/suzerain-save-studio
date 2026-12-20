@@ -1,8 +1,32 @@
 #pragma once
+#include <string_view>
 #include <vector>
 // Verified identifiers and primitive types: docs/FIELD-EVIDENCE.md.
 // Select the catalog by currentStoryPack. A save can include other campaigns' fields.
 struct Def { const char* key; const wchar_t* label; int tab; const wchar_t* help; bool nonnegative; };
+
+struct IndustryExpansionField {
+    std::string_view key;
+    const wchar_t* title;
+    const wchar_t* guideOption;
+};
+
+inline const IndustryExpansionField* industryExpansionField(std::string_view key) {
+    // The automotive decision and policy have different spellings in the save.
+    static constexpr IndustryExpansionField fields[]={
+        {"BaseGame.Decision_Turn08_IndustrialExpansion_Agricultural", L"农业扩张决策", L"Expand agricultural industry"},
+        {"BaseGame.Policy_Economy_IndustrialExpansion_Agricultural", L"农业扩张政策", L"Expand agricultural industry"},
+        {"BaseGame.Decision_Turn08_IndustrialExpansion_Automative", L"汽车扩张决策", L"Expand automotive industry"},
+        {"BaseGame.Policy_Economy_IndustrialExpansion_Automotive", L"汽车扩张政策", L"Expand automotive industry"},
+        {"BaseGame.Decision_Turn08_IndustrialExpansion_Electronics", L"电子扩张决策", L"Expand electronics industry"},
+        {"BaseGame.Policy_Economy_IndustrialExpansion_Electronics", L"电子扩张政策", L"Expand electronics industry"},
+        {"BaseGame.Decision_Turn08_IndustrialExpansion_Military", L"军工扩张决策", L"Expand military industry"},
+        {"BaseGame.Policy_Economy_IndustrialExpansion_Military", L"军工扩张政策", L"Expand military industry"}
+    };
+    for (const auto& field : fields)
+        if (field.key==key) return &field;
+    return nullptr;
+}
 
 inline const std::vector<Def> neutralLensDefs = {
     {"MediaStory.Ilias_PersonalWealth", L"Personal wealth", 0, L"Ilias's own money.", true},

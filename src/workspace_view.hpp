@@ -215,6 +215,11 @@ void layout() {
             widths[1]=std::max(budget,columnWidth(L"原值",18));
             widths[2]=std::max(budget,columnWidth(L"待保存",18));
             widths[0]=avail-widths[1]-widths[2]-widths[3];
+            // Advanced also shows the selected field's type in its keyboard-readable details.
+            if(g.tab==4 && widths[0]<180){
+                widths[0]+=widths[3];
+                widths[3]=0;
+            }
         }
         ReleaseDC(g.grid,dc);
         for(int i=0;i<4;++i){

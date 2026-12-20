@@ -6,7 +6,7 @@
 #include "save_backup.hpp"
 #include <unordered_map>
 // Native UI. File bytes and history are handled by the independent core modules.
-constexpr wchar_t APP_VERSION[] = L"0.26.1";
+constexpr wchar_t APP_VERSION[] = L"0.26.2";
 constexpr UINT reconcilePendingRowsMessage=WM_APP+3;
 constexpr UINT gridValidationMessage=WM_APP+4;
 enum { NAV_BASE=200, HISTORY_UNDO=220, HISTORY_REDO, CONFIRM_SAVE, PATCH_IMPORT,
@@ -279,6 +279,11 @@ std::wstring lensRangeText(const LensRange& range){
     if(range.max)return L"≤ "+std::to_wstring(*range.max);
     return L"—";
 }
+void appendAdvancedFieldDetails(std::wstring& detail,const rizia::Field& field){
+    if(g.tab!=4)return;
+    detail+=L"\r\n\r\n"+tr(L"类型")+L" · "+tr(field.is_bool?L"开关":L"数值");
+    detail+=L"\r\n"+wide(field.key);
+}
 void showLensRange(const rizia::Field& field,const std::string& input){
     const auto range=lensRange(field.key);
     auto caption=tr(L"新值")+L"  ·  "+tr(L"范围")+L" "+lensRangeText(range);
@@ -292,7 +297,7 @@ void showLensRange(const rizia::Field& field,const std::string& input){
     if(pending().count(field.key+"_Min") || pending().count(field.key+"_Max"))
         detail+=L"HUD 范围包含待保存的上下限修改。\r\n";
     detail+=definition(field.key)->help;
-    if(g.tab==4)detail+=L"\r\n\r\n"+wide(field.key);
+    appendAdvancedFieldDetails(detail,field);
     if(uiText[g.desc]!=detail)setText(g.desc,detail);
 }
 void updateResourceCards();
@@ -358,9 +363,11 @@ void showSelected(){
                 break;
             }
         }
-        if(g.tab==4)detail+=L"\r\n\r\n"+wide(f->key);
         if(lensResource(*f))showLensRange(*f,effective(f->key));
-        else setText(g.desc,detail);
+        else {
+            appendAdvancedFieldDetails(detail,*f);
+            setText(g.desc,detail);
+        }
         if(f->is_bool)g.boolValue=effective(f->key)=="true";else setText(g.edit,wide(effective(f->key)));
     }
     bool editPage=g.tab<5,has=editPage&&f;
@@ -647,7 +654,13 @@ void appendFieldRows(){
                     search += L"|" + aliases;
                     if (i18n::language == 1) search += L"|" + i18n::traditional(aliases);
                 }
-                if(i18n::language!=0){
+                if(const auto* expansion=industryExpansionField(field.key)){
+                    search+=L"|"; search+=expansion->guideOption;
+                    search+=L"|"; search+=expansion->title;
+                    const auto previous=advancedZhLabel(field.key);
+                    search+=L"|"+previous;
+                    if(i18n::language==1)search+=L"|"+i18n::traditional(previous);
+                }else if(i18n::language!=0){
                     const auto* def=definition(field.key);
                     search+=L"|"+(def?std::wstring(fieldZh(def->label)):advancedZhLabel(field.key));
                 }
@@ -781,7 +794,7 @@ void setHelp(){
         L"Ctrl+R  重新载入     Ctrl+Z / Y  撤销 / 重做\r\n"
         L"Ctrl+1 / 2 / 3  定位资源并编辑\r\n"
         L"Enter  应用输入\r\n\r\n"
-        L"0.26.1 Preview · Windows 10 / 11 x64\r\n"
+        L"0.26.2 Preview · Windows 10 / 11 x64\r\n"
         L"未完成游戏读档验证。";
     std::wstring crlf;for(wchar_t c:s){if(c==L'\n'&&(crlf.empty()||crlf.back()!=L'\r'))crlf+=L'\r';crlf+=c;}setText(g.helpText,crlf);SendMessageW(g.helpText,EM_SETSEL,0,0);SendMessageW(g.helpText,EM_SCROLLCARET,0,0);
 }
