@@ -183,7 +183,15 @@ const std::vector<Def>& currentDefs(){
     return isBase()?baseDefs:riziaDefs;
 }
 const Def* definition(const std::string&k){for(const auto&d:currentDefs())if(k==d.key)return &d;return nullptr;}
-std::wstring label(const std::string&k){auto*d=definition(k);if(d)return tr(d->label);if(i18n::language<=1){auto caption=advancedZhLabel(k);return i18n::language==1?i18n::traditional(caption):caption;}return wide(k.substr(k.find('.')+1));}
+std::wstring label(const std::string& key){
+    if(const auto* def=definition(key))return tr(def->label);
+    if(const auto* expansion=industryExpansionField(key))return tr(expansion->title);
+    if(i18n::language<=1){
+        const auto caption=advancedZhLabel(key);
+        return i18n::language==1?i18n::traditional(caption):caption;
+    }
+    return wide(key.substr(key.find('.')+1));
+}
 std::wstring campaignLabel(const std::string& story){
     if(story=="StoryPack_Main")return tr(L"Sordland");
     if(story=="StoryPack_Rizia")return tr(L"Rizia");

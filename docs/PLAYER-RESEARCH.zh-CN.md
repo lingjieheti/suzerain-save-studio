@@ -2,6 +2,12 @@
 
 首次调研于 2026 年 11 月 21 日，11 月 24 日补充大量文件中定位最近存档的案例。以下记录可以回看原帖、产品说明和公开实现。样本来自公开讨论，能说明玩家遇到了哪些问题，无法估计问题在全体玩家中的发生率。
 
+## 2026 年 12 月 20 日 · 用攻略里的选项名称查找工业扩张
+
+11 月 28 日，一位索德兰玩家将自己想选的工业扩张称作 *Agricultural Industry*。Steam 经济攻略也用相同句式列出农业、汽车、电子和军工四项扩张。我们取这四组名称测试桌面搜索。玩家帖讨论的解锁条件仍待游戏内验证。[玩家原帖](https://www.reddit.com/r/suzerain/comments/1y7zq6c/cannot_choose_agricultural_industry_in_industrial/) · [Steam 攻略的 Industrial Expansion 一节](https://steamcommunity.com/sharedfiles/filedetails/?id=2484945764&l=english)
+
+v0.26.1 的英语「高级字段」里，四个完整选项名和四个去掉 *Expand* 的短语都返回零项。相同的合成存档有四种扩张各自的决策与政策字段。汽车决策键写作 `Automative`，政策键写作 `Automotive`。v0.26.2 将攻略用语加入这八个字段的搜索索引。[桌面验证](../VALIDATION.md)
+
 ## 2026 年 12 月 13 日 · 用键盘连续核对修改
 
 一位 Steam 玩家能在游戏的读档列表找到通关档，却没能把它导入里奇亚。另一位 Reddit 玩家描述了为比较棋局选项而反复读档的经历。两帖都涉及重新选择进度，前一帖的导入原因仍未确定。[Steam 的通关档导入讨论](https://steamcommunity.com/app/1207650/discussions/0/570430867770684300/) · [Reddit 的棋局讨论](https://www.reddit.com/r/suzerain/comments/1ye0187/im_drawing_everything_in_chess/)
