@@ -43,9 +43,26 @@ inline const char* riziaTurnSearchKey(std::wstring_view query) {
 inline constexpr char sordlandPublicOpinion[] = "BaseGame.Public_Opinion";
 inline constexpr char riziaPublicOpinion[] = "RiziaDLC.Country_PublicOpinion";
 
+// A guide can quote a balance (4GB) or a change (+2 GB). The number
+// identifies neither the stored value nor an edit to perform.
+inline const char* sordlandGuideKey(std::wstring_view query) {
+    if (query.size()==2 && _wcsnicmp(query.data(),L"ED",2)==0) return "BaseGame.Economy";
+    if (query.empty()) return nullptr;
+    if (query.front()==L'+' || query.front()==L'-' || query.front()==L'\u2212') query.remove_prefix(1);
+    const auto digits=query.find_first_not_of(L"0123456789");
+    if (digits==0 || digits==query.npos) return nullptr;
+    const auto unit=field_search::trimmed(query.substr(digits));
+    if (unit.size()!=2) return nullptr;
+    if (_wcsnicmp(unit.data(),L"GB",2)==0) return "BaseGame.GovernmentBudget";
+    if (_wcsnicmp(unit.data(),L"PW",2)==0) return "BaseGame.PersonalWealth";
+    if (_wcsnicmp(unit.data(),L"ED",2)==0) return "BaseGame.Economy";
+    return nullptr;
+}
+
 inline std::wstring resourceSearchAliases(std::string_view key) {
     if (key == "BaseGame.GovernmentBudget") return L"GB";
     if (key == "BaseGame.PersonalWealth") return L"PW";
+    if (key == "BaseGame.Economy") return L"Economic Development|经济发展";
     if (key == sordlandPublicOpinion || key == riziaPublicOpinion)
         return L"民意|支持率|民调|民調|public approval|PO";
     if (key.compare(0, 9, "RiziaDLC.") != 0) return {};

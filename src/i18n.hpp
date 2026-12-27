@@ -63,7 +63,7 @@ L"选择存档|Select save|セーブ選択|저장 선택|Spielstand wählen|Choi
 L"内置练习示例|Practice saves|練習用サンプル|연습용 예제|Übungsbeispiele|Exemples intégrés|Ejemplos de práctica|Exemplos de prática|Учебные примеры|Alıştırma örnekleri",
 L"可体验编辑功能，无法在游戏中载入。|Try editing a sample. Samples cannot be loaded in the game.|編集を試せます。ゲームでは読み込めません。|편집을 연습할 수 있습니다. 게임에서는 불러올 수 없습니다.|Zum Ausprobieren. Im Spiel nicht ladbar.|Pour tester l’éditeur. Inutilisables dans le jeu.|Para probar el editor. No se cargan en el juego.|Teste o editor. Os exemplos não abrem no jogo.|Для знакомства с редактором. В игре не загружаются.|Düzenleyiciyi deneyin. Örnekler oyunda açılamaz.",
 L"资金与压力|Money & stress|資金とストレス|자금과 스트레스|Finanzen und Stress|Finances et stress|Dinero y estrés|Finanças e estresse|Деньги и стресс|Para ve stres",
-L"收视与节目|Ratings & broadcasts|視聴率と番組|시청률과 방송|Quoten und Sendungen|Audiences et émissions|Audiencia y programas|Audiência e programas|Рейтинги и эфиры|Reyting ve yayınlar",
+L"收视与节目|TV ratings|視聴率と番組|시청률과 방송|TV-Quoten|Audiences TV|Audiencia TV|Audiência TV|Телерейтинги|TV reytingleri",
 L"人物关系|Relationships|人間関係|인간관계|Beziehungen|Relations|Relaciones|Relações|Отношения|İlişkiler",
 L"编辑风格|Editorial style|編集方針|편집 방침|Redaktionsstil|Ligne éditoriale|Línea editorial|Linha editorial|Редакционный стиль|Yayın çizgisi",
 L"预算升至上限|Max TV budget|番組予算を最大に|방송 예산 최대|TV-Budget maximieren|Budget TV maximal|Presupuesto TV máx.|Orçamento de TV máx.|Макс. бюджет ТВ|Azami TV bütçesi",

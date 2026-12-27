@@ -1,5 +1,17 @@
 # Windows validation
 
+## v0.26.3 — Selecting a field by its full name
+
+In the public v0.26.2 Windows editor, we selected the per-turn budget in the Rizia sample, entered `RiziaDLC.Resources_Budget` in search and pressed Down and Enter. The editor kept the per-turn value **6** selected instead of the balance **10**. The Neutral Lens sample similarly kept the TV budget cap **15** selected instead of the balance **4**. In the full synthetic Sordland fixture, searching for `BaseGame.Agnolia_TradeDeal` selected a numeric negotiation score ahead of the Boolean flag. On the English Economy page in the Sordland demo, `ED` matched Education and `+2 GB` returned no results.
+
+The v0.26.3 Windows ZIP selected only the requested field in all three campaigns. We checked the two budget balances, the trade flag and the economy score, staged an edit, opened Review with Ctrl+S, verified the single affected field and reverted it. Shortened keys and open quoted prefixes still returned both Rizia budget rows. No source bytes or modification times changed. Native tests also exercise category, favorite and pending-only filters and a draft belonging to a neighboring field.
+
+The packaged editor passed 16 cases at 192 DPI using English and Simplified Chinese, 1200 × 790 and 680 × 485 DIP, and four synthetic files. A separate build isolating theme preferences covered both sizes and languages in Paper, Forest, Fjord and Midnight on the two resource pages. We checked focus after entering the value editor and after reverting the last change.
+
+The English Neutral Lens navigation label was truncated even in a wide window. Shorter localized labels, including **TV ratings**, fit the smaller expanded navigation width in both the regular and selected fonts across all eleven languages.
+
+All eleven native suites passed locally, including 2,309 editor checks and 65 file I/O checks. Windows symlink creation was unavailable locally. Clipboard assertions are reserved for hosted Windows runners. Both packaging tests and 805 simulated live, choice, path, panel and hover checks passed. The live DLL is unchanged from v0.26.2. These tests did not launch the game or verify economic outcomes.
+
 ## v0.26.2 — Finding an industrial expansion option
 
 In the public v0.26.1 Windows ZIP, we opened the [synthetic Sordland save](tests/fixture_all_main.json) and searched Advanced in English. The four guide phrases for expanding agricultural, automotive, electronics and military industry each returned zero rows, with or without the word *Expand*. Searching for the raw agricultural decision and policy keys returned one row apiece. At 680 × 485 DIP, the list cut off the sector name in both keys.
