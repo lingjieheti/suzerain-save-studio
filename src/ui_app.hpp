@@ -6,7 +6,7 @@
 #include "save_backup.hpp"
 #include <unordered_map>
 // Native UI. File bytes and history are handled by the independent core modules.
-constexpr wchar_t APP_VERSION[] = L"0.26.2";
+constexpr wchar_t APP_VERSION[] = L"0.26.3";
 constexpr UINT reconcilePendingRowsMessage=WM_APP+3;
 constexpr UINT gridValidationMessage=WM_APP+4;
 enum { NAV_BASE=200, HISTORY_UNDO=220, HISTORY_REDO, CONFIRM_SAVE, PATCH_IMPORT,
@@ -634,6 +634,21 @@ void appendFieldRows(){
     if(!g.doc)return;
     const auto& query=g.pages[g.tab].query;
     const auto input=field_search::trimmed(query);
+    auto visibleField=[](const std::string& key){
+        return !(g.tab==4 && g.favoritesOnly && !g.favorites.count(key))
+            && (!g.changedOnly || pending().count(key));
+    };
+    // Resolve copied keys before fuzzy matching removes underscores. Otherwise
+    // a preferred sibling can stay selected when the player presses Enter.
+    const auto* guide=isBase() && (g.tab==0 || g.tab==4) ? sordlandGuideKey(input) : nullptr;
+    const auto* exact=guide ? g.doc->find(guide) :
+        (input.find(L'.')!=input.npos ? g.doc->find(utf8(input)) : nullptr);
+    if(exact || guide){
+        if(!exact || !visibleField(exact->key))return;
+        const auto* def=definition(exact->key);
+        if(g.tab==4 || (def && def->tab==g.tab))g.rows.push_back(exact->key);
+        return;
+    }
     const auto turnKey=isRizia() && (g.tab==0 || g.tab==4) ? riziaTurnSearchKey(input) : nullptr;
     const char* firstKey=turnKey;
     if (!isNeutralLens() && g.tab==4 && input.size()==2 && _wcsnicmp(input.data(),L"PO",2)==0)
@@ -643,8 +658,7 @@ void appendFieldRows(){
     const auto terms=key.text.empty()?field_search::terms(query):std::vector<std::wstring>{};
     auto append=[&](const rizia::Field& field,std::wstring_view epaQualifier={}){
         if(!key.text.empty() && !key.matches(field.key))return;
-        if(g.tab==4&&g.favoritesOnly&&!g.favorites.count(field.key))return;
-        if(g.changedOnly&&!pending().count(field.key))return;
+        if(!visibleField(field.key))return;
         if(!terms.empty() && &field!=first){
             auto& caption=captionFor(field);
             if(caption.searchText.empty()){
@@ -794,7 +808,7 @@ void setHelp(){
         L"Ctrl+R  重新载入     Ctrl+Z / Y  撤销 / 重做\r\n"
         L"Ctrl+1 / 2 / 3  定位资源并编辑\r\n"
         L"Enter  应用输入\r\n\r\n"
-        L"0.26.2 Preview · Windows 10 / 11 x64\r\n"
+        L"0.26.3 Preview · Windows 10 / 11 x64\r\n"
         L"未完成游戏读档验证。";
     std::wstring crlf;for(wchar_t c:s){if(c==L'\n'&&(crlf.empty()||crlf.back()!=L'\r'))crlf+=L'\r';crlf+=c;}setText(g.helpText,crlf);SendMessageW(g.helpText,EM_SETSEL,0,0);SendMessageW(g.helpText,EM_SCROLLCARET,0,0);
 }
@@ -1012,7 +1026,7 @@ void copyKey(){
 const wchar_t* pageTitle(int page){
     const wchar_t*r[]={L"资源与经济",L"军备库存",L"家族与人物",L"外交谈判",L"高级字段",L"修改预览",L"备份管理",L"使用指南"};
     const wchar_t*b[]={L"Economy",L"Politics",L"People",L"Diplomacy & military",L"高级字段",L"修改预览",L"备份管理",L"使用指南"};
-    const wchar_t* lens[]={L"Money & stress",L"Ratings & broadcasts",L"Relationships",L"Editorial style"};
+    const wchar_t* lens[]={L"Money & stress",L"TV ratings",L"Relationships",L"Editorial style"};
     if(isNeutralLens() && page<4)return lens[page];
     return isBase()?b[page]:r[page];
 }

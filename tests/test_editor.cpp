@@ -322,6 +322,22 @@ void testNeutralLens(){
     loadDocumentBytes(bytes,{},demo::neutralLens);
     check(g.doc->story==rizia::kNeutralLensStory && documentTitle().find(L"The Neutral Lens")!=std::wstring::npos,
           "The embedded practice save opens with its own campaign");
+    // Check the smaller of the two expanded navigation widths with the
+    // same icon inset and right padding used by drawButtonFace.
+    WorkspaceGeometry narrow{};
+    narrow.rail=174;
+    const int available=px(navigationRail(narrow).controlsWidth())-px(42)-px(5);
+    for(int lang=0;lang<static_cast<int>(std::size(i18n::names));++lang){
+        i18n::setLanguage(lang);
+        fonts();
+        const auto title=tr(pageTitle(1));
+        auto dc=GetDC(g.win);
+        const int width=std::max(typography::width(dc,g.font,title),typography::width(dc,g.emphasis,title));
+        ReleaseDC(g.win,dc);
+        check(width>0 && width<=available,"The TV ratings label fits the expanded rail when active and inactive");
+    }
+    i18n::setLanguage(0);
+    fonts();
     for(int page=0;page<4;++page){
         navigate(page);
         check(!g.rows.empty() && textOf(ctl(NAV_BASE+page))==tr(pageTitle(page)),
@@ -1990,6 +2006,92 @@ void testSearch(const fs::path& path){
     i18n::setLanguage(0);
 }
 
+void testExactFieldSearch(const fs::path& samples){
+    const auto original=readFile(samples/"demo_rizia.json");
+    const std::string stock="RiziaDLC.Resources_Budget",income=stock+"ModifiersTotal";
+    loadDocumentBytes(original,{},0);
+    navigate(0);
+    selectRow(income);
+    SetWindowTextW(g.search,L" RiziaDLC.Resources_Budget ");
+    check(g.rows==std::vector<std::string>{stock} && g.selected==stock && textOf(g.edit)==L"10",
+          "An exact stock key replaces a preferred income row, even on the resource page");
+    SetWindowTextW(g.edit,L"11");
+    navigate(5);
+    check(g.review==rizia::ChangeMap{{stock,"11"}} && effective(income)=="6",
+          "Review contains the intended budget balance and no change to income");
+    command(REVIEW_REVERT,0);
+    check(pending().empty() && g.doc->render({})==original,"The exact-key edit can be reverted losslessly");
+    navigate(4);
+    selectRow(income);
+    SetWindowTextW(g.edit,L"7");
+    SetWindowTextW(g.search,wide(stock).c_str());
+    check(g.rows==std::vector<std::string>{stock} && pending()==rizia::ChangeMap{{income,"7"}},
+          "Switching to an exact key stages an existing draft on its original field");
+    command(FILTER_CHANGED,0);
+    check(g.rows.empty(),"A filtered stock key cannot fall back to its pending income sibling");
+    command(FILTER_CHANGED,0);
+    const auto favorites=g.favorites;
+    g.favorites={income};
+    command(FILTER_FAVORITES,0);
+    check(g.rows.empty(),"A filtered stock key cannot fall back to a favorite sibling");
+    command(FILTER_FAVORITES,0);
+    g.favorites=favorites;
+    for(auto prefix:{L"RiziaDLC.Resources_Budge",LR"(["RiziaDLC.Resources_Budget)"}) {
+        SetWindowTextW(g.search,prefix);
+        check(g.rows==std::vector<std::string>{stock,income},"Partial and open quoted searches still find the family");
+    }
+    loadDocumentBytes(readFile(samples/"fixture_all_main.json"),{},0);
+    navigate(4);
+    for(const std::string key:{"BaseGame.Agnolia_TradeDeal","BaseGame.Wehlen_TradeDeal","BaseGame.Rumburg_War"}){
+        SetWindowTextW(g.search,wide(key).c_str());
+        check(g.rows==std::vector<std::string>{key} && g.selected==key && g.doc->find(key)->is_bool,
+              "An exact boolean key excludes the similarly spelled negotiation or performance score");
+    }
+    loadDocumentBytes(readFile(samples/"demo_neutral_lens.json"),{},0);
+    navigate(4);
+    SetWindowTextW(g.search,L"MediaStory.TV_Budget");
+    check(g.rows==std::vector<std::string>{"MediaStory.TV_Budget"} && textOf(g.edit)==L"4",
+          "An exact TV budget search excludes the lower and upper bounds");
+    navigate(2);
+    SetWindowTextW(g.search,L"MediaStory.TV_Budget");
+    check(g.rows.empty(),"An exact key does not expose another category's fields");
+}
+
+void testSordlandGuideSearch(const fs::path& path){
+    const int language=i18n::language;
+    const std::string budget="BaseGame.GovernmentBudget",score="BaseGame.Economy",wealth="BaseGame.PersonalWealth";
+    const auto bytes=readFile(path);
+    for(int lang:{0,2}){
+        i18n::setLanguage(lang);
+        loadDocumentBytes(bytes,{},0);
+        for(int page:{0,4}){
+            navigate(page);
+            for(const auto& [query,key]:std::initializer_list<std::pair<const wchar_t*,std::string>>{
+                    {L"+2 GB",budget},{L"-5GB",budget},{L"4gb",budget},{L"3PW",wealth},{L"  +2 pw ",wealth},
+                    {L"ED",score},{L"20ED",score},{L"-1 ED",score},{L"\u221212\u00a0ed",score},
+                    {L"Economic Development",score},{L"经济发展",score}}){
+                SetWindowTextW(g.search,query);
+                check(g.rows==std::vector<std::string>{key} && g.selected==key &&
+                      textOf(g.edit)==wide(g.doc->find(key)->value),
+                      "Sordland guide searches select the saved balance or score without applying the amount");
+            }
+            SetWindowTextW(g.search,L"Education");
+            check(g.selected=="BaseGame.Education","Longer words containing ED still work");
+            SetWindowTextW(g.search,L"+2 GB");
+            command(FILTER_CHANGED,0);
+            check(g.rows.empty(),"Amount queries respect the pending-only filter");
+            command(FILTER_CHANGED,0);
+        }
+        for(auto text:{L"+2 GB extra",L"2.5GB",L"+1ED+2GB",L"+3PWs",L"-2 EPT"}){
+            SetWindowTextW(g.search,text);
+            check(g.rows.empty(),"Only whole Sordland guide tokens identify resource fields");
+        }
+        check(!g.session->canUndo() && pending().empty() && g.doc->render({})==bytes,
+              "Guide searches never create edits or history");
+    }
+    i18n::setLanguage(language);
+}
+
 void testPortugueseFieldSearch(const fs::path& mainPath,const fs::path& riziaPath){
     const int previousLanguage=i18n::language;
     i18n::setLanguage(8);fonts();
@@ -2657,6 +2759,8 @@ int main(int argc,char** argv){
         testDraftMatchesEffectiveValue(fs::u8path(argv[1]));
         testPendingFilterOnRowChange(fs::u8path(argv[1]));
         testSearch(fs::u8path(argv[1]));
+        testExactFieldSearch(fs::u8path(argv[1]).parent_path());
+        testSordlandGuideSearch(fs::u8path(argv[1]));
         testPortugueseFieldSearch(fs::u8path(argv[1]),fs::u8path(argv[2]));
         testGuidePrefixSearch(fs::u8path(argv[2]));
         testResourceSearch(fs::u8path(argv[2]));

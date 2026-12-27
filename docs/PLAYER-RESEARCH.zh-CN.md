@@ -2,6 +2,12 @@
 
 首次调研于 2026 年 11 月 21 日，11 月 24 日补充大量文件中定位最近存档的案例。以下记录可以回看原帖、产品说明和公开实现。样本来自公开讨论，能说明玩家遇到了哪些问题，无法估计问题在全体玩家中的发生率。
 
+## 2026 年 12 月 27 日 · 对照预算和经济分数
+
+12 月 23 日，Steam 玩家讨论了经济发展与赤字。另一位玩家在 Reddit 询问预算分配后降到 −5 怎么办，回复里同时用了 `+2 GB` 和 `ED`。[Steam 讨论](https://steamcommunity.com/app/1207650/discussions/0/341874667204776827/) · [Reddit 原帖](https://www.reddit.com/r/suzerain/comments/1ytmjfp/i_need_help/) · [回复](https://www.reddit.com/r/suzerain/comments/1ytmjfp/comment/19uoqklbm9tol/)
+
+较早的 [Steam 攻略](https://steamcommunity.com/sharedfiles/filedetails/?id=3572198267&l=english)还用到 `3PW`、`-1 ED`、`4GB` 等写法。另有[玩家回复](https://www.reddit.com/r/suzerain/comments/1if34on/comment/macsw5a/)建议用完整原名查 `BaseGame.Economy`。我们据此测试攻略用词和复制原名两条查找路径。合成档可以区分[经济分数与经济指标](FIELD-EVIDENCE.md)，无法证实债务危机的触发条件。选错相似字段的问题由修改器的 Windows 测试复现，原帖玩家没有报告这一故障。[验证结果](../VALIDATION.md)
+
 ## 2026 年 12 月 20 日 · 用攻略里的选项名称查找工业扩张
 
 11 月 28 日，一位索德兰玩家将自己想选的工业扩张称作 *Agricultural Industry*。Steam 经济攻略也用相同句式列出农业、汽车、电子和军工四项扩张。我们取这四组名称测试桌面搜索。玩家帖讨论的解锁条件仍待游戏内验证。[玩家原帖](https://www.reddit.com/r/suzerain/comments/1y7zq6c/cannot_choose_agricultural_industry_in_industrial/) · [Steam 攻略的 Industrial Expansion 一节](https://steamcommunity.com/sharedfiles/filedetails/?id=2484945764&l=english)

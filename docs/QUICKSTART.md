@@ -20,6 +20,10 @@
 
 想找人物关系时，打开里奇亚示例的“高级字段”，按 **Ctrl+F**，粘贴 `[\"RiziaDLC.Relations_`。结果会列出维娜、雨果等人的关系字段。
 
+复制字段名后，在「高级字段」按 **Ctrl+F** 粘贴。只要存档里有这个完整原名，搜索就只匹配该项。例如 `RiziaDLC.Resources_Budget` 只查预算库存。想对照每回合净变化，可用短一些的前缀 `RiziaDLC.Resources_Budge` 查找两项。若没有结果，请核对战役、分类和收藏或待保存筛选。
+
+在索德兰「经济」或「高级字段」里，搜 `ED`、`Economic Development` 或「经济发展」可以查看经济分数。攻略中的 `+2 GB`、`3PW` 和 `-1 ED` 分别定位政府预算、个人财富和经济分数。数字不会写入存档。经济分数与 `BaseGame.Economy_Indicator` 是分开的字段。
+
 要对照一次决策前后的民意，可先在“高级字段”搜索 `PO` 并选中民意字段。等游戏再次写入同一存档后，按 **Ctrl+R** 或点“重新载入”即可在原来的位置查看新值。有待保存的修改时，先按提示决定是否放弃。
 
 在索德兰的「高级字段」搜索 `EPA`，可找到这份存档中的能源保护法政策与第三回合决策记录。输入 `EPA 49%` 可查看键名标明 49% 的记录，输入 `EPA repeal` 可查看标记为废除的记录。右侧说明会显示选中项的原始字段名。
@@ -83,6 +87,10 @@ In a Sordland save, search **Advanced** for `EPA` to find its Energy Protection 
 To look up industrial expansion, press **Ctrl+F** in **Advanced** and paste `Expand automotive industry`. Select **Auto decision** or **Auto policy** to inspect or copy its original save key. You can also search `Agricultural Industry`, `Electronics Industry` or `Military Industry`. Results depend on which fields are present in your save.
 
 In Rizia, search Resources or Advanced for `APT` (authority per turn), `BPT` (budget per turn), or `EPT` (energy per turn). Pasting `+3Apt` from a guide finds the saved net authority change. The search leaves the value as recorded in your save. The game may recalculate it at settlement.
+
+In **Advanced**, press **Ctrl+F** and paste a copied field name. A complete key present in the save matches only that field. For example, `RiziaDLC.Resources_Budget` finds the current balance. Shorten it to `RiziaDLC.Resources_Budge` to include the per-turn total. Category, favorites and pending-only filters still apply.
+
+In Sordland's **Economy** or **Advanced** tab, try `ED` or `Economic Development` for the economy score. Guide entries such as `+2 GB`, `3PW` and `-1 ED` locate the budget, personal wealth and economy score respectively. Searching never applies the amount. The economy score and `BaseGame.Economy_Indicator` are separate fields.
 
 To follow public opinion between decisions, search **Advanced** for `PO` and select the opinion field. After the game writes the same save again, press **Ctrl+R** or click **Reload** to see its new value in place. The editor asks before discarding unsaved edits.
 

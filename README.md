@@ -14,7 +14,7 @@
 
 在选档窗口底部或编辑器左侧点 **赞助作者**，可离线查看微信赞赏码、PayPal 和 USDT 收款码。USDT 使用 **TRON（TRC20）** 网络。
 
-**[下载 v0.26.2 Windows 完整包](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.2/SuzerainSaveStudio-0.26.2-Live-Preview-win-x64.zip)** · [发布说明与 SHA-256](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.26.2) · [♡ 赞助作者](SPONSOR.md)
+**[下载 v0.26.3 Windows 完整包](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.3/SuzerainSaveStudio-0.26.3-Live-Preview-win-x64.zip)** · [发布说明与 SHA-256](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.26.3) · [♡ 赞助作者](SPONSOR.md)
 
 ![液态玻璃外观的 Windows 编辑器，里奇亚内置示例显示预算、权威和能源](docs/images/rizia-workspace.png)
 
@@ -27,7 +27,7 @@
 完整包内含桌面编辑器和可选的 **Ctrl+F8 游戏内实时面板**。解压后运行 EXE 即可编辑存档。若要使用实时面板，在启动窗口选择“实时模式”。实时面板适用于 Steam 版《Suzerain》4.0，需要 BepInEx 6 IL2CPP。游戏 3.1 的实时模式可使用 [v0.24.4](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.24.4)。各战役可编辑的资源、安装步骤与验证范围见[实时面板使用说明](live/README.zh-CN.md)。
 
 1. 在游戏中保存并退出。打开选档器就可以输入“里奇亚 自动 第3回合”。即使存档还在扫描，结果出现时也会按已输入的条件筛选。同一回合有多个存档时，可再输入“修改时间”列显示的日期或时分，例如 `18:45`。选中后核对文件名，也可以点“手动打开”。首次使用可以先选“索德兰示例”或“里奇亚示例”。
-2. 选择左侧分类，按中文名称或原始字段名查找项目。也可以在“高级字段”粘贴攻略中的整段代码，例如 `["BaseGame.GovernmentBudget"]=20`，直接定位政府预算。选中后输入自己想要的数值，再点“应用修改”。
+2. 选择左侧分类，按中文名称查找项目，或在「高级字段」粘贴复制的完整原名，单独查看该字段。查索德兰的政府预算可以搜 `+2 GB` 或 `["BaseGame.GovernmentBudget"]=20`，查经济分数可以搜 `ED`。搜索只定位字段。核对原值后输入新数值，再点「应用修改」。
 3. 打开“修改预览”，核对原值与新值。可以单独撤回某项，也可以撤销或重做。选择“另存为”输出副本，或保存到原档。回到游戏主菜单，手动读取刚修改的存档。
 
 ## 常用数值和收藏
