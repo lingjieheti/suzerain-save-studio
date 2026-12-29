@@ -83,7 +83,7 @@ inline void wash(HDC dc,const RECT& box,COLORREF canvas) {
         lastCanvas=canvas; lastTheme=Theme::index();
         constexpr COLORREF lights[][3]={{RGB(215,173,151),RGB(208,188,175),RGB(252,237,213)},
             {RGB(124,183,167),RGB(154,178,157),RGB(231,242,217)},
-            {RGB(130,193,206),RGB(164,168,218),RGB(220,245,246)},
+            {RGB(138,184,239),RGB(175,177,226),RGB(232,243,255)},
             {RGB(48,102,121),RGB(80,79,127),RGB(132,177,191)}};
         const auto& light=lights[lastTheme];
         const bool dark=Theme::dark();
@@ -104,7 +104,10 @@ inline void wash(HDC dc,const RECT& box,COLORREF canvas) {
                 // to a thin caustic. The rest of the canvas stays diffuse.
                 c=mix(c,dark?light[2]:RGB(255,255,255),
                       (.12+.44*turning)*bump(d/(.023-.014*turning)));
-                pixels[y*width+x]=rgbPixel(c);
+                // Keep the reflection concentrated behind the navigation and
+                // toolbars. Documents and long lists need a quiet surround.
+                const double falloff=.13+.42*bump(u/.23)+.20*bump(v/.21);
+                pixels[y*width+x]=rgbPixel(mix(canvas,c,falloff));
             }
         }
     }

@@ -32,7 +32,7 @@ int valueLabelHeight(const WorkspaceGeometry& a){
 
 int fieldTitleHeight(const WorkspaceGeometry& a) {
     const int minimum=a.shortScreen?25:34;
-    const int width=a.inspector-2*inspectorPad(a)-9;
+    const int width=a.inspector-2*inspectorPad(a);
     RECT text{0,0,px(width),0};
     const auto title=textOf(g.name);
     auto dc=GetDC(g.name);
@@ -43,7 +43,8 @@ int fieldTitleHeight(const WorkspaceGeometry& a) {
     // Reserve the original-value row, input, actions and a readable strip
     // of scrollable notes. Very long raw field names also have a tooltip.
     const int below=3+(a.shortScreen?27:34)+valueLabelHeight(a)+42+(a.shortScreen?40:47)+(g.tab==4?37:0)+(a.shortScreen?0:9);
-    const int room=a.bottom-a.toolsY-(a.shortScreen?12:19)-below-(a.shortScreen?10:16)-32;
+    const int room=a.bottom-a.inspectorY()-(a.shortScreen?12:19)-below-(a.shortScreen?10:16)-32-
+                   (a.comparison()?93:0);
     return std::clamp(needed,minimum,std::max(minimum,room));
 }
 
@@ -53,43 +54,51 @@ void layout() {
     bool edit = g.tab < 5, review = g.tab == 5, backup = g.tab == 6, help = g.tab == 7;
     g.gridTop = a.listY; g.tableW = a.list; g.rightX = a.right;
     const int toolbarEnd = a.left + a.content;
+    const bool showComparison=a.comparison() && (edit || review) && !g.rows.empty();
+    const bool noResults=a.emptyFilter();
     const int toolsWidth = fileToolbarWidth(a);
     const auto widths = fileActionWidths(toolsWidth);
     int tx = toolbarEnd - toolsWidth;
     constexpr int fileActions[]={RELOAD,FOLDER,OPEN,LATEST};
     for (size_t i=0;i<widths.size();++i) {
-        place(ctl(fileActions[i]), tx, a.shortScreen ? 7 : 14, widths[i], 32);
+        place(ctl(fileActions[i]), tx, a.shortScreen ? 7 : 18, widths[i], 32);
         tx += widths[i] + fileActionGap(fileActions[i]);
     }
-    int themeWidth=116;
-    if(!a.compactRail) {
-        auto dc=GetDC(g.win);
-        const int caption=typography::width(dc,g.small,textOf(ctl(APPEARANCE)));
-        ReleaseDC(g.win,dc);
-        themeWidth=std::clamp(MulDiv(caption,96,g.dpi)+46,145,200);
-    }
-    int themeRight=toolbarEnd-(a.compactRail?121:0);
-    place(ctl(APPEARANCE),themeRight-themeWidth,a.shortScreen?44:55,themeWidth,29);
-    int pathWidth=themeRight-themeWidth-a.left-8;
-    place(g.meta, a.left, a.shortScreen ? 39 : 54, pathWidth, 20);
-    place(g.path, a.left+16, a.shortScreen ? 57 : 75, pathWidth-16, 19);
+    const int themeWidth=a.compactRail?116:g.appearanceWidth;
     const auto rail=navigationRail(a);
+    if(a.dockAppearance){
+        place(ctl(APPEARANCE),rail.controlsLeft()+3,a.height-113,rail.controlsWidth()-6,30);
+        const int available=a.content*49/100;
+        place(g.meta,a.left,57,available,22);
+        place(g.path,a.left+available+26,57,a.content-available-26,22);
+    }else{
+        const int themeRight=toolbarEnd-(a.compactRail?121:0);
+        place(ctl(APPEARANCE),themeRight-themeWidth,a.shortScreen?44:55,themeWidth,29);
+        const int pathWidth=themeRight-themeWidth-a.left-8;
+        place(g.meta, a.left, a.shortScreen ? 39 : 49, pathWidth, 20);
+        place(g.path, a.left+18, a.shortScreen ? 57 : 71, pathWidth-18, 19);
+    }
     if (a.compactRail) place(ctl(LANGUAGE), toolbarEnd-116, a.shortScreen ? 43 : 57,116,300);
     else place(ctl(LANGUAGE),rail.controlsLeft()+3,a.height-(a.shortScreen?39:73),rail.controlsWidth()-6,300);
     for (int i=0;i<8;++i) place(ctl(NAV_BASE+i),rail.controlsLeft(),navY(a,i),rail.controlsWidth(),navStep(a)-4);
-    const int supportY=a.height-(a.compactRail?42:(a.shortScreen?73:108));
+    const int supportY=a.height-(a.compactRail?42:a.shortScreen?73:a.dockAppearance?153:108);
     place(ctl(SUPPORT_AUTHOR),rail.controlsLeft(),supportY,rail.controlsWidth(),30);
 
     for(int i=0;i<3;++i){
-        const int gap=a.content<700?7:12;
-        const int start=i*(a.content+gap)/3, end=(i+1)*(a.content+gap)/3-gap;
-        if(a.metricHeight)place(ctl(RESOURCE_FIRST+i),a.left+start,a.headerBottom,end-start,a.metricHeight);
+        const int inset=a.splitResources?6:0;
+        const int gap=a.splitResources?5:a.content<700?7:12;
+        const int width=a.resourceWidth()-2*inset;
+        const int start=i*(width+gap)/3, end=(i+1)*(width+gap)/3-gap;
+        if(a.metricHeight)place(ctl(RESOURCE_FIRST+i),a.left+start+inset,a.headerBottom+inset,end-start,a.metricHeight);
         visible(RESOURCE_FIRST+i,a.metricHeight>0);
     }
-    int presetW = a.content < 610 ? 104 : 138;
-    place(ctl(PRESET99), toolbarEnd-2*presetW-7, a.presetsY, presetW, 31);
-    place(ctl(PRESET999), toolbarEnd-presetW, a.presetsY, presetW, 31);
-    place(ctl(AUTOCAP), a.left, a.presetsY, std::min(270,a.content-2*presetW-14), 31);
+    const int presetInset=a.splitResources?12:0;
+    const int presetRight=a.left+a.resourceWidth()-presetInset;
+    const int presetW = a.resourceWidth() < 610 ? 114 : 138;
+    const int presetY=a.presetsY+(a.splitResources?1:0);
+    place(ctl(PRESET99),presetRight-2*presetW-7,presetY,presetW,31);
+    place(ctl(PRESET999),presetRight-presetW,presetY,presetW,31);
+    place(ctl(AUTOCAP),a.left+presetInset,presetY,std::min(270,a.resourceWidth()-2*(presetW+presetInset)-14),31);
     int sw = searchWidth(a);
     const bool showClear=edit && GetWindowTextLengthW(g.search)>0;
     place(g.search, a.left+33, a.toolsY+5, sw-46-(showClear?24:0), 22);
@@ -111,29 +120,45 @@ void layout() {
     place(ctl(HELP_LICENSES), guideX+guideSegmentWidth+guideSegmentGap, guideY, guideSegmentWidth, 32-2*guideSegmentInset);
     int listY = review ? a.toolsY : a.listY;
     const int gridInset=a.compactRail?4:7;
-    place(g.grid,a.left+gridInset,listY+gridInset,a.list-2*gridInset,a.bottom-listY-2*gridInset);
-    place(g.empty, a.left+12, listY+std::max(35,(a.bottom-listY)/2-14), a.list-24, 44);
+    place(g.grid,a.left+gridInset,listY+gridInset,a.gridWidth()-2*gridInset,a.bottom-listY-2*gridInset);
+    const int center=listY+(a.bottom-listY+30)/2;
+    const int emptyY=std::max(listY+36,center-(noResults?35:14));
+    const bool hint=noResults && g.tab==4 && g.favoritesOnly && !g.changedOnly && g.pages[4].query.empty();
+    const int hintHeight=hint?48:26;
+    place(g.empty,a.left+12,emptyY,a.gridWidth()-24,hintHeight);
+    place(ctl(CLEAR_FILTERS),a.left+(a.gridWidth()-168)/2,emptyY+hintHeight+8,168,32);
     place(g.helpText, a.left+14,a.listY+13,a.content-28,a.bottom-a.listY-26);
 
     const int pad = inspectorPad(a), rx = a.right+pad, rw = a.inspector-2*pad;
-    int y = a.toolsY+(a.shortScreen?12:19);
-    const int nameH = edit ? fieldTitleHeight(a) : (a.shortScreen ? 32 : 43);
-    place(g.name,rx+9,y,rw-9,nameH);
+    int y = a.inspectorY()+(a.shortScreen?12:19);
+    const int nameH = edit ? fieldTitleHeight(a) : (a.shortScreen ? 32 : 38);
+    if(showComparison && edit){
+        place(ctl(FIELD_FAVORITE),rx+rw-34,y-5,34,32);
+        y+=34;
+    }
+    place(g.name,rx,y,rw,nameH);
     y += nameH + 3;
-    int favoriteW=std::clamp(rw/2,70,100);
-    place(g.oldValue,rx,y,edit?rw-favoriteW-5:rw,20);
-    if(edit)place(ctl(FIELD_FAVORITE),rx+rw-favoriteW,y-3,favoriteW,25);
+    const int favoriteW=34;
+    if(!showComparison || !edit)place(g.oldValue,rx,y,edit?rw-favoriteW-5:rw,20);
+    if(showComparison){
+        if(review)y+=28;
+        place(g.comparison,rx,y,rw,68);
+        y+=84;
+    }else if(edit){
+        place(ctl(FIELD_FAVORITE),rx+rw-favoriteW,y-5,favoriteW,28);
+        y+=a.shortScreen?27:34;
+    }
     if (edit) {
-        y += a.shortScreen ? 27 : 34;
         const int labelH=valueLabelHeight(a);
         place(g.valueLabel,rx,y,rw,labelH);
-        y += labelH;
-        place(g.edit,rx+8,y+3,rw-16,29);
+        y += labelH+(showComparison?6:0);
+        place(g.edit,rx+8,y+5,rw-16,29);
         place(ctl(BOOL_FALSE),rx,y,(rw-6)/2,35);
         place(ctl(BOOL_TRUE),rx+(rw-6)/2+6,y,rw-(rw-6)/2-6,35);
-        y += 42;
-        int first = (rw-6)*54/100;
-        place(ctl(APPLY),rx,y,first,33); place(ctl(UNDOONE),rx+first+6,y,rw-first-6,33);
+        y += showComparison?48:42;
+        const int first=(rw-6)*46/100;
+        place(ctl(UNDOONE),rx,y,first,33);
+        place(ctl(APPLY),rx+first+6,y,rw-first-6,33);
         y += a.shortScreen ? 40 : 47;
         if (g.tab==4) {
             place(ctl(COPY_KEY),rx,y,(rw-6)/2,30);
@@ -142,13 +167,14 @@ void layout() {
         }
     } else if (review) {
         // A computed row can refer to its resource. Its caption is supplied by the review model.
-        y += 24;
+        if(!showComparison)y+=24;
         int primarySave=CONFIRM_SAVE,secondarySave=SAVEAS;
-        if(!g.backupCopyTarget.empty())std::swap(primarySave,secondarySave);
+        if(g.demoResource || !g.backupCopyTarget.empty())std::swap(primarySave,secondarySave);
         place(ctl(primarySave),rx,y,rw,33); y+=39;
         if (a.bottom-y>=205) {
             for (int id : std::initializer_list<int>{secondarySave,PATCH_EXPORT,REVIEW_REVERT,UNDOALL}) {
-                place(ctl(id),rx,y,rw,30); y+=35;
+                if(id==REVIEW_REVERT && a.bottom-y>=155)y+=12;
+                place(ctl(id),rx,y,rw,30); y+=36;
             }
         } else {
             int half=(rw-6)/2;
@@ -165,19 +191,26 @@ void layout() {
     place(g.desc,rx,y,rw,std::max(12,a.bottom-y-10));
     int saveW=footerSaveWidth(a),historyW=footerHistoryWidth(a);
     int footerRight = toolbarEnd;
-    if (!review && !help) { footerRight -= saveW; place(ctl(SAVE),footerRight,a.footer+7,saveW,32); footerRight-=7; }
+    if (!review && !help) { footerRight -= saveW; place(ctl(SAVE),footerRight,a.footer+7,saveW,32); footerRight-=16; }
     footerRight-=historyW; place(ctl(HISTORY_REDO),footerRight,a.footer+7,historyW,32);
     footerRight-=historyW+5; place(ctl(HISTORY_UNDO),footerRight,a.footer+7,historyW,32);
-    place(g.notice,a.left+15,a.footer+13,(help?toolbarEnd:footerRight)-a.left-20,24);
+    place(g.notice,a.left+25,a.footer+13,(help?toolbarEnd:footerRight)-a.left-34,24);
 
     visible(g.grid,!help); visible(g.search,edit); visible(FILTER_CHANGED,edit);
     visible(FILTER_FAVORITES,g.tab==4);EnableWindow(ctl(FILTER_FAVORITES),g.doc!=nullptr);
-    visible(FIELD_FAVORITE,edit);
-    visible(g.name,!help); visible(g.oldValue,!help); visible(g.desc,!help);
-    visible(g.valueLabel,edit); visible(APPLY,edit); visible(UNDOONE,edit);
-    visible(COPY_KEY,g.tab==4); visible(EXPORT_CSV,g.tab==4); EnableWindow(ctl(EXPORT_CSV),g.doc!=nullptr);
+    const bool fieldTools=edit && !noResults;
+    visible(FIELD_FAVORITE,fieldTools);
+    visible(g.name,!help && !noResults);
+    visible(g.oldValue,!help && !noResults && (!showComparison || !edit));
+    visible(g.desc,!help && !noResults);
+    visible(g.comparison,showComparison);
+    visible(CLEAR_FILTERS,noResults);
+    visible(g.valueLabel,fieldTools); visible(APPLY,fieldTools); visible(UNDOONE,fieldTools);
+    visible(COPY_KEY,g.tab==4 && fieldTools); visible(EXPORT_CSV,g.tab==4);
+    if(g.tab==4 && noResults)place(ctl(EXPORT_CSV),a.right,a.toolsY,a.inspector,32);
+    EnableWindow(ctl(EXPORT_CSV),g.doc!=nullptr);
     auto* f = g.doc ? g.doc->find(g.selected) : nullptr;
-    visible(g.edit,edit&&(!f||!f->is_bool)); visible(BOOL_FALSE,edit&&f&&f->is_bool); visible(BOOL_TRUE,edit&&f&&f->is_bool);
+    visible(g.edit,fieldTools&&(!f||!f->is_bool)); visible(BOOL_FALSE,fieldTools&&f&&f->is_bool); visible(BOOL_TRUE,fieldTools&&f&&f->is_bool);
     visible(PRESET99,g.tab==0); visible(PRESET999,g.tab==0); visible(AUTOCAP,g.tab==0&&isRizia());
     visible(PATCH_IMPORT,g.tab==4); visible(PATCH_EXPORT,review); visible(CONFIRM_SAVE,review);
     visible(SAVEAS,review); visible(UNDOALL,review); visible(REVIEW_REVERT,review);
@@ -215,8 +248,9 @@ void layout() {
             widths[1]=std::max(budget,columnWidth(L"原值",18));
             widths[2]=std::max(budget,columnWidth(L"待保存",18));
             widths[0]=avail-widths[1]-widths[2]-widths[3];
-            // Advanced also shows the selected field's type in its keyboard-readable details.
-            if(g.tab==4 && widths[0]<180){
+            // Let the field name take priority in narrow, verbose locales.
+            // Advanced also exposes Type in the keyboard-readable details.
+            if(widths[0]<(g.tab==4?180:120)){
                 widths[0]+=widths[3];
                 widths[3]=0;
             }
@@ -233,10 +267,10 @@ void layout() {
 
 void paintInputFrame(HDC dc,RECT box,HWND input,int radius) {
     const bool focused=GetFocus()==input;
-    rounded(dc,box,focused?Theme::focus:Theme::input,focused?Theme::focus:Theme::line,radius);
+    workspaceCard(dc,box,focused?Theme::focus:Theme::input,focused?Theme::focus:glass::mix(Theme::line,Theme::muted,.32),radius);
     if(focused) {
         InflateRect(&box,-px(2),-px(2));
-        rounded(dc,box,Theme::input,Theme::input,radius-2);
+        workspaceCard(dc,box,Theme::input,Theme::input,radius-2);
     }
 }
 
@@ -263,6 +297,31 @@ void paintArchiveIcon(HDC dc,int x,int y,int pixels) {
     DrawIconEx(dc,x,y,archive.icon,pixels,pixels,0,nullptr,DI_NORMAL);
 }
 
+void drawComparison(const DRAWITEMSTRUCT& item) {
+    const auto data=selectedValues();
+    auto dc=item.hDC;
+    auto box=item.rcItem;
+    fill(dc,box,Theme::panel);
+    workspaceCard(dc,box,Theme::head,Theme::head,12);
+    const int mid=(box.left+box.right)/2,cy=(box.top+box.bottom)/2;
+    icons::draw(dc,icons::Symbol::Arrow,mid-px(9),cy-px(9),px(18),Theme::muted);
+    const bool staged=data.after!=L"—";
+    for(int i=0;i<2;++i) {
+        auto column=box;
+        if(i)column.left=mid+px(11);else column.right=mid-px(11);
+        const auto name=tr(i?(g.tab==5?L"保存为":L"待保存"):L"原值");
+        const auto value=i?data.after:data.before;
+        auto caption=column;
+        caption.top+=px(6);caption.bottom=cy-px(3);
+        literalText(dc,name.c_str(),caption,g.small,Theme::muted,DT_CENTER);
+        column.top=cy-px(6);column.bottom-=px(5);
+        auto font=data.numeric?g.compactNumber:g.emphasis;
+        if(typography::width(dc,font,value)+px(6)>column.right-column.left)
+            font=data.numeric?g.tableNumber:g.small;
+        literalText(dc,value.c_str(),column,font,i?(staged?Theme::accentInk:Theme::muted):Theme::text,DT_CENTER);
+    }
+}
+
 void paint() {
     PAINTSTRUCT ps{}; auto dc=BeginPaint(g.win,&ps);
     paintWorkspaceChildBackdrop(dc,g.win);
@@ -285,7 +344,7 @@ void paint() {
             fill(dc,rect(textX,84,textWidth,1),Theme::sideLine);
             drawText(dc,g.doc?campaignLabel(activeStory):tr(L"战役"),rect(textX,101,textWidth,26),g.font,Theme::sideMuted);
             drawText(dc,L"工作区",rect(textX,navY(a,5)-27,textWidth,22),g.small,Theme::sideMuted);
-            const int supportRule=a.height-119;
+            const int supportRule=a.height-(a.dockAppearance?166:119);
             if(supportRule>navY(a,7)+navStep(a)+6)
                 fill(dc,rect(textX,supportRule,textWidth,1),Theme::sideLine);
             drawText(dc,std::wstring(L"v")+APP_VERSION,rect(textX,a.height-39,textWidth,22),g.small,Theme::sideMuted);
@@ -296,25 +355,43 @@ void paint() {
     if (a.shortScreen || a.compactRail)
         fill(dc,rect(textX,navY(a,5)-8,textWidth,1),Theme::sideLine);
     int titleWidth=a.content-fileToolbarWidth(a)-12;
-    drawText(dc,pageTitle(g.tab),rect(a.left,a.shortScreen?5:10,titleWidth,37),g.title,Theme::text);
-    icons::draw(dc,icons::Symbol::Document,px(a.left),px(a.shortScreen?59:77),px(14),Theme::muted);
+    const auto titleFont=typography::width(dc,g.title,tr(pageTitle(g.tab)))>px(titleWidth)?g.bold:g.title;
+    drawText(dc,pageTitle(g.tab),rect(a.left,a.shortScreen?5:13,titleWidth,37),titleFont,Theme::text);
+    const int pathX=a.left+(a.dockAppearance?a.content*49/100+7:0);
+    const int pathY=a.dockAppearance?60:a.shortScreen?59:73;
+    icons::draw(dc,icons::Symbol::Document,px(pathX),px(pathY),px(14),Theme::muted);
+    if(a.splitResources){
+        workspaceCard(dc,rect(a.left,a.headerBottom,a.list,a.toolsY-a.headerBottom-13),Theme::panel,Theme::line,17);
+        for(int i=1;i<=2;++i){
+            const int x=a.left+6+i*(a.list-7)/3-3;
+            fill(dc,rect(x,a.headerBottom+20,1,a.metricHeight-28),Theme::line);
+        }
+    }
     if(g.tab<7) {
         int listY=g.tab==5?a.toolsY:a.listY;
-        workspaceCard(dc,rect(a.left,listY,a.list,a.bottom-listY),Theme::panel,Theme::line,14);
-        RECT inspector=rect(a.right,a.toolsY,a.inspector,a.bottom-a.toolsY);
-        RECT notes{};GetWindowRect(g.desc,&notes);MapWindowPoints(nullptr,g.win,(POINT*)&notes,2);
-        if(g.tab<5)inspector.bottom=std::min<LONG>(inspector.bottom,notes.bottom+px(a.shortScreen?10:16));
-        workspaceCard(dc,inspector,Theme::panel,Theme::line,15);
-        RECT title{};GetWindowRect(g.name,&title);MapWindowPoints(nullptr,g.win,reinterpret_cast<POINT*>(&title),2);
-        RECT marker{title.left-px(9),title.top+px(3),title.left-px(6),title.top+px(19)};
-        workspaceCard(dc,marker,Theme::accent,Theme::accent,2);
-        if(!a.shortScreen){
-            RECT divider{notes.left,notes.top-px(7),notes.right,notes.top-px(7)+1};
-            fill(dc,divider,Theme::line);
-        }
-        if(GetFocus()==g.desc){
-            InflateRect(&notes,px(4),px(4));
-            paintReadingFocus(dc,notes,6);
+        workspaceCard(dc,rect(a.left,listY,a.gridWidth(),a.bottom-listY),Theme::panel,Theme::line,14);
+        if(GetWindowLongPtrW(g.name,GWL_STYLE)&WS_VISIBLE){
+            RECT inspector=rect(a.right,a.inspectorY(),a.inspector,a.bottom-a.inspectorY());
+            RECT notes{};GetWindowRect(g.desc,&notes);MapWindowPoints(nullptr,g.win,(POINT*)&notes,2);
+            if(g.tab<5)inspector.bottom=std::min<LONG>(inspector.bottom,notes.bottom+px(a.shortScreen?10:16));
+            workspaceCard(dc,inspector,Theme::panel,Theme::line,15);
+            if(g.tab<5 && a.comparison() && !g.rows.empty()){
+                const auto* field=g.doc?g.doc->find(g.selected):nullptr;
+                const auto type=field?tr(field->is_bool?L"开关":L"数值"):L"";
+                const auto label=g.editingDirty?tr(L"正在编辑"):pending().count(g.selected)?tr(L"待保存"):type;
+                const auto icon=g.editingDirty?icons::Symbol::Pencil:pending().count(g.selected)?icons::Symbol::Check:icons::Symbol::Sliders;
+                const int x=a.right+inspectorPad(a),y=a.inspectorY()+19;
+                icons::draw(dc,icon,px(x),px(y+3),px(16),Theme::accentInk);
+                drawText(dc,label,rect(x+22,y,a.inspector-2*inspectorPad(a)-62,22),g.small,Theme::accentInk);
+            }
+            if(!a.shortScreen){
+                RECT divider{notes.left,notes.top-px(7),notes.right,notes.top-px(7)+1};
+                fill(dc,divider,Theme::line);
+            }
+            if(GetFocus()==g.desc){
+                InflateRect(&notes,px(4),px(4));
+                paintReadingFocus(dc,notes,6);
+            }
         }
         if(g.tab<5) {
             paintSearchWell(dc,rect(a.left,a.toolsY,searchWidth(a),32),g.dpi,GetFocus()==g.search);
@@ -328,9 +405,8 @@ void paint() {
         if(GetFocus()==g.helpText)paintReadingFocus(dc,panel,14);
         else workspaceCard(dc,panel,Theme::panel,Theme::line,14);
     }
-    const auto statusInk=g.editingDirty||!pending().empty()?Theme::goldDark:Theme::green;
-    auto halo=glass::mix(Theme::bg,statusInk,.18);
-    workspaceCard(dc,rect(a.left,a.footer+16,12,12),halo,halo,6);
-    workspaceCard(dc,rect(a.left+3,a.footer+19,6,6),statusInk,statusInk,3);
+    const bool editing=g.editingDirty||!pending().empty();
+    const auto status=editing?icons::Symbol::Pencil:icons::Symbol::Document;
+    icons::draw(dc,status,px(a.left),px(a.footer+14),px(17),editing?Theme::accentInk:Theme::muted);
     EndPaint(g.win,&ps);
 }

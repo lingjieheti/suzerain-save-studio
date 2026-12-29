@@ -1,5 +1,17 @@
 # Windows validation
 
+## v0.27.0 — The Neutral Lens, Build 220
+
+On Windows we constructed a mixed-campaign fixture from the 4,128 installed Neutral Lens definitions in Steam build 27411434. We changed and reopened all 4,125 integer and boolean fields, preserving the three strings and every byte outside the intended values. All 37 common fields passed individual edits. Three patch batches, undo and redo, and rejection in all six cross-campaign directions passed. The launch fixture still exposes its original 4,121 scalars and 33 of the current common fields. Edits cannot create any of the four absent keys.
+
+The embedded practice save exercises category and Advanced searches, signed numbers, two independent switches, review and reopening with no changes to the original season scores or coordinates. The separate read-only suite passed 233 checks on private copies of 15 Sordland and six Rizia saves. All original file hashes matched afterwards.
+
+The live plugin compiled against bindings generated from the installed Build 220 game. The simulated suites cover rating and target availability, narrow layouts, campaign changes and write protection. The installer rejects incomplete bindings before copying any plugin. The first in-game run exposed a missing IL2CPP span method in Unity's named focus controls. Switching to numeric control IDs restored the input area.
+
+On the Steam version of Build 220 we started a separate campaign in The Neutral Lens. On turn 1, step 1, the live panel matched the save for TV budget (4), personal wealth (2), stress (11), audience rating (0) and minimum target (14). We focused the input and pressed Up. Cancelling the preview left the budget at 4. Confirming a fresh preview changed it to 5. The −1 button and a second confirmation restored it to 4. Both writes were read back from the game. The other four values stayed unchanged. In a separate Rizia session we compared budget, authority, energy and public opinion with the save without writing resources.
+
+The desktop core skipped the temporary turn −1 autosave with an empty story pack and rejected writes to it. Private copies of the active and turn 1 saves each yielded 355 integers and 3,770 booleans including all four additions. For each copy, changing the budget from 4 to 5, reopening and restoring it to 4 reproduced the input byte for byte. This test did not cover loading a desktop-edited file back into the game or later story outcomes.
+
 ## v0.26.3 — Selecting a field by its full name
 
 In the public v0.26.2 Windows editor, we selected the per-turn budget in the Rizia sample, entered `RiziaDLC.Resources_Budget` in search and pressed Down and Enter. The editor kept the per-turn value **6** selected instead of the balance **10**. The Neutral Lens sample similarly kept the TV budget cap **15** selected instead of the balance **4**. In the full synthetic Sordland fixture, searching for `BaseGame.Agnolia_TradeDeal` selected a numeric negotiation score ahead of the Boolean flag. On the English Economy page in the Sordland demo, `ED` matched Education and `+2 GB` returned no results.

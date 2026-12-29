@@ -41,8 +41,17 @@ namespace UnityEngine
 
     public class GUIContent
     {
-        public readonly string text;
+        public string text;
         public GUIContent(string value) => text = value;
+        public static GUIContent Temp(string value) => new(value);
+    }
+    public enum FocusType { Keyboard = 1 }
+    public static class GUIUtility
+    {
+        public static int keyboardControl;
+        public static int TextId = 73;
+        public static int GetControlID(FocusType type, Rect rect) =>
+            type == FocusType.Keyboard ? TextId : throw new InvalidOperationException("Expected a keyboard field");
     }
     public class Font { public static Font CreateDynamicFontFromOSFont(string[] names, int size) => new(); }
     public record struct Color32(byte R, byte G, byte B, byte A)
@@ -109,7 +118,7 @@ namespace UnityEngine
         public static int depth;
 
         // The harness clicks recorded button coordinates and inspects the next repaint.
-        public static Rect Group;
+        public static Rect Group, TextBounds;
         public static float GroupScale;
         public static readonly Dictionary<string, Rect> Buttons = new();
         public static readonly List<string> Labels = new();
@@ -125,8 +134,6 @@ namespace UnityEngine
             Fills.Add(fill);
             if (texture is Texture2D sheet && sheet != Texture2D.whiteTexture) Sheets.Add(sheet);
         }
-        public static void FocusControl(string name) { }
-        public static void SetNextControlName(string name) { }
         public static void BeginGroup(Rect area)
         {
             Group = area;
@@ -153,11 +160,13 @@ namespace UnityEngine
             }
             return enabled && Event.current.type == EventType.MouseUp && rect.Contains(Event.current.mousePosition);
         }
-        public static string TextField(Rect rect, string draft, int maxLength, GUIStyle style)
+        public static void DoTextField(Rect rect, int id, GUIContent content, bool multiline, int maxLength, GUIStyle style)
         {
-            DisplayedDraft = TypedText ?? draft;
+            if (id != GUIUtility.TextId || multiline || maxLength != 12)
+                throw new InvalidOperationException("Unexpected text control or input constraints");
+            TextBounds = rect;
+            DisplayedDraft = content.text = TypedText ?? content.text;
             TypedText = null;
-            return DisplayedDraft;
         }
     }
 }

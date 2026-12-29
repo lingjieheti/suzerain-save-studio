@@ -215,6 +215,41 @@ internal static class Program
             "Neither keyboard adjustment nor reset writes to the campaign");
     }
 
+    private static void NumericTextFocus()
+    {
+        int writes = VeinsRuntimeManager.Writes.Count;
+        Check(GUIUtility.keyboardControl == GUIUtility.TextId, "Reset focuses the numeric IMGUI control");
+        Key(KeyCode.Tab);
+        Check(GUIUtility.keyboardControl == 0, "Tab releases the native edit control");
+        GUIUtility.TextId++;
+        Key(KeyCode.Tab, shift: true);
+        Check(GUIUtility.keyboardControl == GUIUtility.TextId, "Shift+Tab uses the current field ID");
+        GUI.TypedText = "32";
+        Frame(EventType.Repaint);
+        Key(KeyCode.Return);
+        Check(GUIUtility.keyboardControl == 0 && GUI.Labels.Contains("27   →   32"),
+            "Preview releases native focus and displays the typed value");
+        GUIUtility.TextId++;
+        Key(KeyCode.Escape);
+        Check(GUIUtility.keyboardControl == GUIUtility.TextId && GUI.DisplayedDraft == "32",
+            "Escape focuses the restored text control and keeps the draft");
+        GUIUtility.keyboardControl = 901;
+        Click("Refresh");
+        Check(GUIUtility.keyboardControl == 901, "Refresh does not release another panel's control");
+        var rect = GUI.TextBounds;
+        var center = new Vector2(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        Frame(EventType.MouseDown, position: center);
+        Frame(EventType.MouseUp, position: center);
+        Check(GUIUtility.keyboardControl == GUIUtility.TextId, "Clicking the field acquires native focus");
+        Key(KeyCode.Escape);
+        Check(GUIUtility.keyboardControl == 0, "Closing the panel does not leave its field focused");
+        Frame(EventType.KeyDown, KeyCode.F8, control: true);
+        Frame(EventType.KeyUp, KeyCode.F8);
+        Frame(EventType.Repaint);
+        Check(GUIUtility.keyboardControl == 0 && GUI.DisplayedDraft == "27" &&
+              VeinsRuntimeManager.Writes.Count == writes, "Reopening the panel neither steals focus nor writes");
+    }
+
     private static void StaleAndInvalidDrafts()
     {
         Click("+1");
@@ -467,6 +502,69 @@ internal static class Program
             "The DLC panel commits the previewed budget to the selected slot");
     }
 
+    private static void NeutralLensRatings()
+    {
+        const string rating = "MediaStory.TV_Rating", target = "MediaStory.TV_Rating_DangerThreshold";
+        int writes = VeinsRuntimeManager.Writes.Count;
+        VeinsRuntimeManager.Put("MediaStory.TV_Rating_Indicator", 3);
+        VeinsRuntimeManager.Put(rating, 0);
+        VeinsRuntimeManager.Put(target, 14);
+        Poll();
+        void Fits(string text, bool zh)
+        {
+            var line = GUI.LabelTypes[text];
+            var refresh = GUI.Buttons[zh ? "刷新" : "Refresh"];
+            var first = GUI.LabelTypes[zh ? "电视台预算" : "TV budget"];
+            var style = new GUIStyle { fontSize = line.Size };
+            Check(line.Size >= 11 && style.CalcSize(new GUIContent(text)).x <= line.Bounds.width &&
+                  refresh.y + refresh.height <= line.Bounds.y && line.Bounds.y + line.Bounds.height <= first.Bounds.y &&
+                  line.Bounds.x + line.Bounds.width <= GUI.Group.width,
+                  $"Audience line fits at {Screen.width}×{Screen.height}: {text}");
+        }
+        foreach (var (width, height) in new[] { (1920, 1080), (320, 240), (320, 480) })
+        {
+            Screen.width = width;
+            Screen.height = height;
+            Frame(EventType.Repaint);
+            Fits("TV rating  0  ·  Minimum target  14", false);
+            Click("简体中文");
+            Fits("收视分值  0  ·  最低收视目标  14", true);
+            Click("English");
+        }
+        VeinsRuntimeManager.Put(rating, int.MinValue);
+        VeinsRuntimeManager.Put(target, int.MaxValue);
+        Poll();
+        Fits("Rating -2147483648 · Min 2147483647", false);
+        Click("简体中文");
+        Fits("收视 -2147483648 · 目标 2147483647", true);
+        Click("English");
+        Click("+1");
+        VeinsRuntimeManager.Variables.Remove(rating);
+        VeinsRuntimeManager.Put(target, 11);
+        Poll();
+        Fits("Minimum TV rating  11", false);
+        Check(GUI.DisplayedDraft == "6", "A missing rating leaves the draft intact");
+        Click("Preview change");
+        VeinsRuntimeManager.Put(rating, -2);
+        VeinsRuntimeManager.Variables.Remove(target);
+        Poll();
+        Fits("TV rating  -2", false);
+        Check(GUI.Labels.Contains("5   →   6"), "Audience changes preserve the pending confirmation");
+        VeinsRuntimeManager.Variables.Remove(rating);
+        Poll();
+        Check(!GUI.Labels.Any(label => label.Contains("rating") || label.Contains("target")) &&
+              GUI.Labels.Contains("5   →   6"), "Both missing values hide the line without using the HUD band");
+        VeinsRuntimeManager.Put(rating, 19);
+        VeinsRuntimeManager.Put(target, 14);
+        LoadCampaign("StoryPack_Rizia");
+        VeinsRuntimeManager.Put(RiziaOpinion, 1.25);
+        Poll();
+        Check(GUI.Labels.Contains("Public opinion score  1.25") &&
+              !GUI.Labels.Any(label => label.Contains("rating") || label.Contains("target")) &&
+              !GUI.Buttons.ContainsKey("Confirm write to game") && VeinsRuntimeManager.Writes.Count == writes,
+              "Switching campaign restores opinion and clears the DLC preview without writing");
+    }
+
     private static void ResourceFractions()
     {
         Check(LiveAdjustment.TryFraction(new LiveField("x",0,int.MinValue,int.MaxValue),out float half)
@@ -499,6 +597,7 @@ internal static class Program
                 DraftAndKeyboard();
                 ChoiceHints(temporary);
                 DraftTools();
+                NumericTextFocus();
                 StaleAndInvalidDrafts();
                 GroupedControlContrast();
                 Layouts(false);
@@ -506,6 +605,7 @@ internal static class Program
                 Layouts(true);
                 CompactType();
                 NeutralLensPanel();
+                NeutralLensRatings();
                 MenuLabels();
             }
             finally

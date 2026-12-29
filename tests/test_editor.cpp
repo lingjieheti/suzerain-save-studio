@@ -23,7 +23,8 @@ void testInterfaceIcons(){
         for(auto symbol : {Symbol::Economy,Symbol::Inventory,Symbol::People,Symbol::Globe,Symbol::Sliders,
                            Symbol::Review,Symbol::Archive,Symbol::Book,Symbol::Heart,Symbol::Reload,
                            Symbol::Folder,Symbol::Open,Symbol::Saves,Symbol::Undo,Symbol::Redo,Symbol::Search,
-                           Symbol::Crown,Symbol::Pulse,Symbol::Arrow,Symbol::Document,Symbol::Wallet,Symbol::Coins,Symbol::Bolt}){
+                           Symbol::Crown,Symbol::Pulse,Symbol::Arrow,Symbol::Document,Symbol::Wallet,Symbol::Coins,Symbol::Bolt,
+                           Symbol::Star,Symbol::StarFilled,Symbol::Check,Symbol::Pencil}){
             std::fill_n(image.pixels,count,0x00ffffffu);
             icons::draw(image.dc,symbol,margin,margin,size,RGB(0,0,0));
             GdiFlush();
@@ -269,6 +270,57 @@ void testResourceCards(){
     navigate(0);
 }
 
+void testWorkspaceComparison(){
+    const int language=i18n::language;
+    RECT original{};GetWindowRect(g.win,&original);
+    // The hidden window may be wider than a hosted runner's virtual desktop.
+    // Skip the default tracking limit for this resize only. WM_SIZE still
+    // lays out the real controls using the actual client area and DPI.
+    const int width=px(1280),height=px(900);
+    RECT resized{};
+    check(SetWindowPos(g.win,nullptr,0,0,width,height,
+                       SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_NOSENDCHANGING) &&
+          GetWindowRect(g.win,&resized) && resized.right-resized.left==width && resized.bottom-resized.top==height,
+          "The hidden editor reaches the requested wide window size");
+    navigate(0);
+    loadDocumentBytes(demo::bytes(demo::rizia),{},demo::rizia);
+    const auto bytes=g.doc->original;
+    const auto area=workspaceGeometry();
+    check(area.splitResources && area.comparison() && area.inspectorY()==area.headerBottom,
+          "Resource selection and editing share the top of the wide workspace");
+    check(focusResource(0),"Select the demo budget for comparison");
+    SetWindowTextW(g.edit,L"42");
+    check(g.editingDirty && selectedValues().after==L"—" && pending().empty(),
+          "Typing alone never presents a draft as a staged value");
+    SendMessageW(g.edit,WM_KEYDOWN,VK_RETURN,0);
+    check(!g.editingDirty && selectedValues().before==L"10" && selectedValues().after==L"42" &&
+          textOf(g.comparison)==selectedValues().description() && g.noticeText==L"已应用，待保存",
+          "Enter updates the visible comparison, its accessible text and the unsaved status");
+    check(textOf(g.notice)==tr(g.noticeText),"The status control uses the active language");
+    const auto key=g.selected;
+    command(FILTER_CHANGED,BN_CLICKED);
+    SetWindowTextW(g.search,L"not-a-match");
+    auto shown=[](HWND child){return (GetWindowLongPtrW(child,GWL_STYLE)&WS_VISIBLE)!=0;};
+    check(g.rows.empty() && shown(ctl(CLEAR_FILTERS)) && !shown(g.edit) && !shown(g.comparison),
+          "An empty filtered list replaces inactive editing controls with a clear action");
+    RECT action{};GetWindowRect(ctl(CLEAR_FILTERS),&action);
+    POINT hit{(action.left+action.right)/2,(action.top+action.bottom)/2};
+    ScreenToClient(g.win,&hit);
+    check(ChildWindowFromPointEx(g.win,hit,CWP_SKIPINVISIBLE|CWP_SKIPDISABLED)==ctl(CLEAR_FILTERS),
+          "The empty-state clear action receives pointer input above the native list");
+    command(CLEAR_FILTERS,BN_CLICKED);
+    check(!g.changedOnly && textOf(g.search).empty() && !shown(ctl(CLEAR_FILTERS)) &&
+          g.selected==key && GetFocus()==g.grid && pending().at(key)=="42" && shown(g.comparison),
+          "Clearing filters restores the selected row and leaves pending edits intact");
+    navigate(5);
+    check(selectedValues().after==L"42" && textOf(g.comparison)==selectedValues().description() &&
+          g.doc->original==bytes,"Review compares the actual save values without touching the source");
+    navigate(0);
+    command(UNDOONE,BN_CLICKED);
+    i18n::setLanguage(language);
+    SetWindowPos(g.win,nullptr,0,0,original.right-original.left,original.bottom-original.top,SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);
+}
+
 void testVirtualWorkspace(){
     const auto language=i18n::language;
     i18n::setLanguage(2);
@@ -313,6 +365,70 @@ void testVirtualWorkspace(){
     i18n::setLanguage(language);
     loadDocumentBytes(demo::bytes(demo::sordland),{},demo::sordland);
     navigate(0);
+}
+
+void testNeutralLensPatch2(){
+    const int language=i18n::language;
+    const auto bytes=demo::bytes(demo::neutralLens);
+    const std::string reports="MediaStory.CorrespondentFeedback_ScoreReports_Enabled";
+    const std::string romance="MediaStory.Turn3_Admit_PastRelationship";
+    const std::string truth="MediaStory.Compass_Truth",edge="MediaStory.Compass_Edge";
+    const std::set<std::string> added{reports,romance,truth,edge};
+    const auto demoDoc=rizia::Document::parse(bytes);
+    for(const auto& def:neutralLensDefs)
+        check(demoDoc.find(def.key)!=nullptr,"Every common Neutral Lens field has a practice value");
+    for(int lang:{0,1,2}){
+        i18n::setLanguage(lang);
+        loadDocumentBytes(bytes,{},demo::neutralLens);
+        for(int page:{1,2,3,4}){
+            navigate(page);
+            SetWindowTextW(g.search,lang==0?L"补丁2":lang==1?L"補丁2":L"Build 220");
+            std::set<std::string> expected;
+            for(const auto& key:added)if(page==4 || definition(key)->tab==page)expected.insert(key);
+            check(std::set<std::string>(g.rows.begin(),g.rows.end())==expected && g.rows.size()==expected.size(),
+                  "Patch 2 search respects the category and excludes the original scores and X/Y coordinates");
+        }
+        for(const auto& [query,key]:std::initializer_list<std::pair<const wchar_t*,std::string>>{
+            {L"收视率","MediaStory.TV_Rating"},{L"收视红线","MediaStory.TV_Rating_DangerThreshold"},
+            {L"雷娜塔复职","MediaStory.Renata_Reinstated"},{L"赞助合同","MediaStory.Sponsorship_DealCount"},
+            {L"磁带","MediaStory.Turn03_AN_TapeSupply"},{L"峰会评分","MediaStory.Summit_Rating"},
+            {L"记者评分",reports},{L"旧情",romance},{L"compass truth",truth},{L"compass edge",edge}}){
+            SetWindowTextW(g.search,query);
+            check(g.rows==std::vector<std::string>{key} && g.selected==key,"DLC search locates one matching field");
+        }
+        check(pending().empty(),"DLC search leaves values untouched");
+    }
+    i18n::setLanguage(0);
+    loadDocumentBytes(bytes,{},demo::neutralLens);
+    navigate(4);
+    SetWindowTextW(g.search,L"Patch 2");
+    for(const auto& key:added){
+        selectRow(key);
+        if(key==reports || key==romance){
+            check(g.doc->find(key)->is_bool && !g.boolValue,"Both Patch 2 flags start off in the example");
+            command(BOOL_TRUE,BN_CLICKED);
+        }else{
+            check(!g.doc->find(key)->is_bool,"Compass scores use numeric controls");
+            SetWindowTextW(g.edit,key==truth?L"-7":L"9");
+        }
+        check(applyInput(),"Stage a single Patch 2 value");
+    }
+    navigate(5);
+    const std::map<std::string,std::string> edits{{reports,"true"},{romance,"true"},{truth,"-7"},{edge,"9"}};
+    check(g.review==edits,"Review contains only the four new values");
+    const auto reopened=rizia::Document::parse(g.doc->render(g.review));
+    for(const auto& field:demoDoc.fields){
+        const auto* actual=reopened.find(field.key);
+        const auto changed=edits.find(field.key);
+        check(actual && actual->value==(changed==edits.end()?field.value:changed->second),
+              "Reopening preserves unrelated fields including original season scores and compass positions");
+    }
+    const std::string legacy=R"({"currentStoryPack":"StoryPack_Stories_NeutralLens","variables":"Variable={['MediaStory.Ilias_Truth']=34,['MediaStoryUI.Compass_Player_X']=0}"})";
+    loadDocumentBytes(legacy,{},0);
+    navigate(4);
+    SetWindowTextW(g.search,L"Build 220");
+    check(g.rows.empty() && pending().empty() && g.doc->render({})==legacy,"Old saves never acquire missing fields");
+    i18n::setLanguage(language);
 }
 
 void testNeutralLens(){
@@ -2745,8 +2861,10 @@ int main(int argc,char** argv){
         testBackupSaveAs();
         testReloadView();
         testResourceCards();
+        testWorkspaceComparison();
         testVirtualWorkspace();
         testNeutralLens();
+        testNeutralLensPatch2();
         testSaveQueries();
         testPickerSearchWhileScanning(fs::u8path(argv[1]));
         testPickerCurrentSave(fs::u8path(argv[1]));

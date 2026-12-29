@@ -4,7 +4,7 @@
 namespace icons {
 enum class Symbol {
     Economy, Inventory, People, Globe, Sliders, Review, Archive, Book, Heart,
-    Reload, Folder, Open, Saves, Undo, Redo, Search, Crown, Pulse, Arrow, Document, Wallet, Coins, Bolt
+    Reload, Folder, Open, Saves, Undo, Redo, Search, Crown, Pulse, Arrow, Document, Wallet, Coins, Bolt, Star, StarFilled, Check, Pencil
 };
 
 inline void draw(HDC dc, Symbol symbol, int x, int y, int pixels, COLORREF ink) {
@@ -85,6 +85,19 @@ inline void draw(HDC dc, Symbol symbol, int x, int y, int pixels, COLORREF ink) 
         curve({2.5f,14.5f},{3,18.5f},{17,18.5f},{17.5f,14.5f});break;
     case Symbol::Bolt:
         line({{11,2},{3,11},{9,11},{8,18},{17,8},{11,8},{11,2}});break;
+    case Symbol::Check:
+        line({{3,10},{8,15},{17,5}});break;
+    case Symbol::Pencil:
+        line({{2,18},{3,13},{14,2},{18,6},{7,17},{2,18}});line({{11,5},{15,9}});break;
+    case Symbol::Star: case Symbol::StarFilled:{
+        const PointF points[]={{10,1.8f},{12.6f,7},{18.4f,7.8f},{14.2f,12},{15.2f,17.8f},
+                               {10,15},{4.8f,17.8f},{5.8f,12},{1.6f,7.8f},{7.4f,7}};
+        if(symbol==Symbol::StarFilled){
+            SolidBrush brush(Color(255,GetRValue(ink),GetGValue(ink),GetBValue(ink)));
+            graphics.FillPolygon(&brush,points,10);
+        }
+        graphics.DrawPolygon(&pen,points,10);break;
+    }
     case Symbol::Document:
         line({{4,2},{11.5f,2},{16,6.5f},{16,18},{4,18},{4,2}}); line({{11,2.5f},{11,7},{15.5f,7}});
         line({{7,11},{13,11}}); break;

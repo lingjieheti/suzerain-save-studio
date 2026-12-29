@@ -4,7 +4,15 @@
 struct WorkspaceGeometry {
     int width, height, rail, gap, left, right, inspector, content, list;
     int headerBottom, metricHeight, presetsY, toolsY, listY, bottom, footer;
-    bool compactRail, shortScreen;
+    bool compactRail, shortScreen, dockAppearance, splitResources;
+    int inspectorY() const { return splitResources ? headerBottom : toolsY; }
+    int resourceWidth() const { return splitResources ? list : content; }
+    bool comparison() const { return !shortScreen && inspector>=234 && bottom-inspectorY()>=394; }
+    bool emptyFilter() const {
+        return g.tab<5 && g.doc && g.rows.empty() &&
+               (g.changedOnly || !g.pages[g.tab].query.empty() || (g.tab==4 && g.favoritesOnly));
+    }
+    int gridWidth() const { return emptyFilter() ? content : list; }
 };
 
 bool stackAdvancedFilters(const WorkspaceGeometry& a) { return g.tab==4 && a.list<560; }
@@ -30,20 +38,23 @@ WorkspaceGeometry workspaceGeometry() {
     a.height = MulDiv(bounds.bottom, 96, g.dpi);
     a.shortScreen = a.height < 610;
     a.compactRail = a.width < 1000 || a.height < 435;
-    a.rail = a.compactRail ? 56 : (a.width < 1140 ? 174 : 194);
+    a.rail = a.compactRail ? 56 : (a.width < 1100 ? 182 : 212);
+    a.dockAppearance = !a.compactRail && a.height>=668 &&
+                       navigationRail(a).controlsWidth()-6>=g.appearanceWidth;
     const bool spacious = a.width >= 1140 && a.height >= 710;
-    a.gap = a.width < 800 ? 9 : spacious ? 24 : 18;
-    int margin = a.width < 900 ? 12 : spacious ? 32 : 26;
+    a.gap = a.width < 800 ? 9 : spacious ? 20 : 14;
+    int margin = a.width < 900 ? 12 : spacious ? 24 : 20;
     a.left = a.rail + margin;
     a.content = a.width - a.left - margin;
-    a.inspector = std::clamp(a.content / 3, 180, 286);
+    a.inspector = std::clamp(a.content / 3, 180, 316);
     a.right = a.width - margin - a.inspector;
     a.list = a.right - a.left - a.gap;
-    a.headerBottom = a.shortScreen ? 78 : 110;
+    a.headerBottom = a.shortScreen ? 78 : a.dockAppearance ? 92 : 104;
+    a.splitResources = g.tab==0 && a.height>=668 && a.list>=582;
     if (g.tab == 0 && a.height >= 540)
-        a.metricHeight = a.height < 710 ? 60 : 96;
+        a.metricHeight = a.height < 668 ? 60 : 100;
     a.presetsY = a.headerBottom + (a.metricHeight ? a.metricHeight + 11 : 0);
-    a.toolsY = g.tab == 0 ? a.presetsY + 39 : a.headerBottom;
+    a.toolsY = g.tab == 0 ? a.presetsY + (a.splitResources?55:39) : a.headerBottom;
     a.listY = a.toolsY + (spacious ? 46 : 40);
     if(stackAdvancedFilters(a))a.listY+=36;
     a.footer = a.height - (a.shortScreen ? 46 : 54);
@@ -66,12 +77,31 @@ constexpr int guideSegmentWidth=108, guideSegmentGap=2, guideSegmentInset=3;
 
 // Content surfaces use a solid fill. Only controls that float over this
 // workspace use the optical material, so numerals retain a constant backdrop.
+// GDI+ keeps the corner edges smooth at fractional Windows display scales.
+void roundSurface(HDC dc,RECT box,COLORREF face,COLORREF edge,int radius,int stroke=1) {
+    using namespace Gdiplus;
+    const int w=box.right-box.left,h=box.bottom-box.top;
+    if(w<=0 || h<=0)return;
+    const REAL diameter=static_cast<REAL>(std::min({w,h,2*radius})-stroke);
+    if(diameter<1){fill(dc,box,face);return;}
+    Graphics graphics(dc);
+    graphics.SetPageUnit(UnitPixel);
+    graphics.SetSmoothingMode(SmoothingModeAntiAlias);
+    graphics.SetPixelOffsetMode(PixelOffsetModeHalf);
+    const REAL x=box.left+.5f*stroke,y=box.top+.5f*stroke;
+    const REAL right=x+w-stroke-diameter,bottom=y+h-stroke-diameter;
+    GraphicsPath path;
+    path.AddArc(x,y,diameter,diameter,180,90);
+    path.AddArc(right,y,diameter,diameter,270,90);
+    path.AddArc(right,bottom,diameter,diameter,0,90);
+    path.AddArc(x,bottom,diameter,diameter,90,90);
+    path.CloseFigure();
+    Color inside,outline;inside.SetFromCOLORREF(face);outline.SetFromCOLORREF(edge);
+    SolidBrush brush(inside);graphics.FillPath(&brush,&path);
+    Pen pen(outline,static_cast<REAL>(stroke));graphics.DrawPath(&pen,&path);
+}
 void workspaceCard(HDC dc,RECT box,COLORREF face,COLORREF edge,int radius) {
-    int saved=SaveDC(dc);
-    SelectObject(dc,GetStockObject(DC_PEN));SetDCPenColor(dc,edge);
-    SelectObject(dc,GetStockObject(DC_BRUSH));SetDCBrushColor(dc,face);
-    RoundRect(dc,box.left,box.top,box.right,box.bottom,px(2*radius),px(2*radius));
-    RestoreDC(dc,saved);
+    roundSurface(dc,box,face,edge,px(radius));
 }
 
 // Buttons in the same capsule share a surface. The wider gap after Folder
@@ -89,7 +119,7 @@ void drawWorkspaceBackdrop(HDC dc, const RECT& client, const WorkspaceGeometry& 
     glass::surface(dc,rect(rail.left,rail.top,rail.width,rail.height),Theme::sidebar,px(a.compactRail?24:26));
     const int end=a.left+a.content;
     const int toolbarWidth=fileToolbarWidth(a);
-    const int toolbarY=a.shortScreen?7:14;
+    const int toolbarY=a.shortScreen?7:18;
     const int first=end-toolbarWidth;
     const auto widths=fileActionWidths(toolbarWidth);
     const int localWidth=widths[0]+widths[1]+fileButtonGap;
@@ -100,10 +130,13 @@ void drawWorkspaceBackdrop(HDC dc, const RECT& client, const WorkspaceGeometry& 
         const int width=2*(guideSegmentWidth+guideSegmentInset)+guideSegmentGap;
         glass::surface(dc,rect(a.left,a.toolsY,width,32),Theme::panel,px(16));
     } else {
-        const int width=2*footerHistoryWidth(a)+5+(g.tab==5?0:footerSaveWidth(a)+7);
-        glass::surface(dc,rect(end-width-4,a.footer+3,width+8,40),Theme::panel,px(20));
+        const int width=2*footerHistoryWidth(a)+5;
+        const int right=end-(g.tab==5?0:footerSaveWidth(a)+16);
+        glass::surface(dc,rect(right-width-4,a.footer+3,width+8,40),Theme::panel,px(20));
+        if(g.tab!=5)
+            glass::surface(dc,rect(end-footerSaveWidth(a)-4,a.footer+3,footerSaveWidth(a)+8,40),Theme::panel,px(20));
     }
-    const int endRule=g.tab==7?end:end-2*footerHistoryWidth(a)-footerSaveWidth(a)-24;
+    const int endRule=g.tab==7?end:end-2*footerHistoryWidth(a)-(g.tab==5?0:footerSaveWidth(a)+16)-22;
     if(endRule>a.left)fill(dc,rect(a.left,a.footer+1,endRule-a.left,1),glass::mix(Theme::bg,Theme::line,.70));
 }
 
@@ -287,6 +320,8 @@ void drawButtonFace(const DRAWITEMSTRUCT* d) {
                   (id == FILTER_FAVORITES && g.favoritesOnly) ||
                   (id == FIELD_FAVORITE && g.favorites.count(g.selected));
     const bool emphasizeApply=g.editingDirty;
+    const bool preset=id==PRESET99 || id==PRESET999;
+    const bool inSummary=(preset || id==AUTOCAP) && workspaceGeometry().splitResources;
     const bool primarySave=(g.demoResource||!g.backupCopyTarget.empty())?id==SAVEAS:id==CONFIRM_SAVE;
     bool primary = (id == LATEST && !g.doc) || (id == APPLY && emphasizeApply) || primarySave || id == BACKUP_RESTORE ||
                    (id == SAVE && !g.editingDirty && !pending().empty());
@@ -297,7 +332,7 @@ void drawButtonFace(const DRAWITEMSTRUCT* d) {
     bool quiet = fileAction || id==UNDOONE || id==FIELD_FAVORITE || history;
     bool inspector = id==APPLY || id==UNDOONE || id==BOOL_FALSE || id==BOOL_TRUE ||
                      id==SAVEAS || id==CONFIRM_SAVE || id==PATCH_EXPORT || id==REVIEW_REVERT ||
-                     id==UNDOALL || id==BACKUP_RESTORE || id==BACKUP_CANCEL || id==COPY_KEY || id==EXPORT_CSV || id==FIELD_FAVORITE;
+                     id==UNDOALL || id==BACKUP_RESTORE || id==BACKUP_CANCEL || id==COPY_KEY || (id==EXPORT_CSV && !workspaceGeometry().emptyFilter()) || id==FIELD_FAVORITE;
     COLORREF surface = nav ? Theme::sidebar : inspector ? Theme::panel : Theme::bg;
     COLORREF bg = quiet ? surface : Theme::input, border = quiet ? surface : Theme::line, fg = Theme::text;
     if (nav) {
@@ -312,7 +347,7 @@ void drawButtonFace(const DRAWITEMSTRUCT* d) {
     }
     if (disabled) { bg = quiet ? surface : Theme::stripe; fg = Theme::dim; border = quiet ? surface : Theme::line; }
     RECT r = d->rcItem;
-    if(inspector)fill(d->hDC,r,Theme::panel);
+    if(inspector || inSummary || id==CLEAR_FILTERS)fill(d->hDC,r,Theme::panel);
     else paintWorkspaceChildBackdrop(d->hDC,d->hwndItem);
     const bool grouped=nav || fileAction || history || id==SAVE || guideSegment;
     const bool material=glass::enabled();
@@ -357,8 +392,14 @@ void drawButtonFace(const DRAWITEMSTRUCT* d) {
         }
     } else if(id==APPEARANCE) {
         glass::surface(d->hDC,lens,hover?Theme::select:Theme::input,px(14));
+    } else if(preset || id==CLEAR_FILTERS || (id==APPLY && !primary)) {
+        const auto face=disabled?Theme::head:down?Theme::select: hover?glass::mix(Theme::select,Theme::accent,.09):
+                        id==APPLY||id==CLEAR_FILTERS?Theme::select:Theme::head;
+        workspaceCard(d->hDC,r,face,face,10);
+        fg=disabled?Theme::dim:Theme::accentInk;
     } else if(!check && (!quiet || toggle || hover || down || primary)) {
-        workspaceCard(d->hDC,r,bg,border,9);
+        if(id==UNDOALL && !disabled)fg=Theme::red;
+        workspaceCard(d->hDC,r,bg,border,10);
     }
     if(hover && !disabled && material && (grouped || id==APPEARANCE)) {
         glass::glint(d->hDC,lens,nav?lensRadius:px(15),glassPointer(d->hwndItem),down);
@@ -422,16 +463,24 @@ void drawButtonFace(const DRAWITEMSTRUCT* d) {
             tx.left += px(25);
         }
         const auto caption=textOf(d->hwndItem);
-        const auto font=(primary || selectedGuide)?g.emphasis:g.font;
-        if(fileAction || history) {
+        const auto font=(primary || selectedGuide || toggle)?g.emphasis:g.font;
+        const bool star=id==FIELD_FAVORITE;
+        const bool boolChoice=id==BOOL_FALSE || id==BOOL_TRUE;
+        if(star || (boolChoice && toggle) || fileAction || history) {
             const int textWidth=typography::width(d->hDC,font,caption);
             const int groupWidth=px(22)+textWidth;
-            if(groupWidth+px(10)<=r.right-r.left) {
-                const int iconX=(r.right-r.left-groupWidth)/2;
-                navSymbol(d->hDC,id,iconX,(r.bottom-px(18))/2,fg);
+            const bool showLabel=groupWidth+px(10)<=r.right-r.left;
+            if(star || showLabel) {
+                const int iconX=(r.right-r.left-(showLabel?groupWidth:px(18)))/2;
+                const int iconY=(r.bottom-px(18))/2;
+                if(star || boolChoice) {
+                    const auto symbol=star?(toggle?icons::Symbol::StarFilled:icons::Symbol::Star):icons::Symbol::Check;
+                    if(!disabled)fg=Theme::accentInk;
+                    icons::draw(d->hDC,symbol,iconX,iconY,px(18),fg);
+                }else navSymbol(d->hDC,id,iconX,iconY,fg);
                 tx.left=iconX+px(22);
-                tx.right=tx.left+textWidth+px(2);
-            } else if(textWidth+px(6)>r.right-r.left) {
+                tx.right=showLabel?tx.left+textWidth+px(2):tx.left;
+            } else if(!boolChoice && textWidth+px(6)>r.right-r.left) {
                 navSymbol(d->hDC,id,(r.right-px(18))/2,(r.bottom-px(18))/2,fg);
                 tx.right=tx.left;
             }
@@ -503,9 +552,9 @@ void drawWorkspaceRow(NMLVCUSTOMDRAW& item) {
         InflateRect(&band,-px(3),-px(2));
         workspaceCard(dc,band,Theme::select,glass::mix(Theme::select,Theme::accent,.20),7);
     }
-    if(selected || changed) {
-        RECT mark{r.left+px(4),r.top+px(8),r.left+px(selected?7:6),r.bottom-px(8)};
-        fill(dc,mark,selected?Theme::accent:Theme::focus);
+    if(selected) {
+        RECT mark{r.left+px(6),r.top+px(10),r.left+px(9),r.bottom-px(10)};
+        workspaceCard(dc,mark,Theme::accent,Theme::accent,2);
     }
     auto header=ListView_GetHeader(g.grid);
     for(int col=0;col<Header_GetItemCount(header);++col) {
@@ -532,10 +581,28 @@ void drawWorkspaceRow(NMLVCUSTOMDRAW& item) {
                 cell.right-=px(3);
             }
         }
+        if(col==0 && (g.tab==4 || g.tab==5) && r.bottom-r.top>=px(48) &&
+           row>=0 && row<static_cast<int>(g.rows.size())){
+            // The key disambiguates similarly named fields without changing
+            // the virtual list's type-to-select or clipboard text.
+            const auto key=wide(g.rows[row]);
+            if(key!=text){
+                auto detail=cell;
+                detail.top=(cell.top+cell.bottom)/2;
+                detail.bottom-=px(3);
+                literalText(dc,key.c_str(),detail,g.small,Theme::muted);
+                cell.top+=px(3);
+                cell.bottom=detail.top+px(2);
+                face=g.emphasis;
+            }
+        }
+        if(col==2 && changed && cell.right-cell.left>typography::width(dc,face,text)+px(30)){
+            icons::draw(dc,icons::Symbol::Arrow,cell.left,(cell.top+cell.bottom-px(15))/2,px(15),Theme::muted);
+        }
         literalText(dc,value,cell,face,ink,gridAlignment(col));
     }
     if(!selected) {
-        RECT rule{px(13),r.bottom-1,r.right-px(9),r.bottom};fill(dc,rule,Theme::stripe);
+        RECT rule{px(13),r.bottom-1,r.right-px(9),r.bottom};fill(dc,rule,glass::mix(Theme::line,Theme::panel,.29));
     }
     if((state&LVIS_FOCUSED) && GetFocus()==g.grid) {
         auto pen=CreatePen(PS_SOLID,std::max(1,px(1)),Theme::focus);auto old=SelectObject(dc,pen);
@@ -559,7 +626,7 @@ void fillGridRemainder(HDC dc) {
 
 void paintWorkspaceHeader(HWND h,HDC dc) {
     RECT all{};GetClientRect(h,&all);fill(dc,all,Theme::panel);
-    workspaceCard(dc,all,Theme::head,Theme::head,7);
+    workspaceCard(dc,all,Theme::head,Theme::head,9);
     for(int col=0;col<Header_GetItemCount(h);++col) {
         RECT cell{};Header_GetItemRect(h,col,&cell);
         if(cell.right<=cell.left)continue;
@@ -665,5 +732,5 @@ void enableHints() {
         wchar_t cls[16]{}; GetClassNameW(entry.second,cls,16);
         if (lstrcmpiW(cls,L"BUTTON")==0) add(entry.second);
     }
-    for(HWND label : {g.path,g.meta,g.name,g.oldValue}) add(label);
+    for(HWND label : {g.path,g.meta,g.name,g.oldValue,g.comparison,g.notice}) add(label);
 }

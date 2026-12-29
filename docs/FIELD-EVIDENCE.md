@@ -1,6 +1,21 @@
 # Field catalog evidence — 0.10.0
 
-## The Neutral Lens in 4.0.0
+## The Neutral Lens in 4.0.0 Build 220
+
+The [17 December Patch 2 announcement](https://steamcommunity.com/app/1207650/allnews/) identifies the gameplay changes. We checked the field names and types against the installed Windows game, version 4.0.0.1.220 (Steam build 27411434). Its six Neutral Lens namespaces contain 355 integers, 3,770 booleans and three strings. All 4,124 definitions present in build 27088448 retained their type and default. The difference between those builds consists of four additions.
+
+| Key | Type | Role |
+| --- | --- | --- |
+| `MediaStory.Compass_Truth` | Integer | Derived ending score based on `Ilias_Truth` minus 30 |
+| `MediaStory.Compass_Edge` | Integer | Derived ending score based on `Ilias_Edge` minus 40 |
+| `MediaStory.CorrespondentFeedback_ScoreReports_Enabled` | Boolean | Feedback reports based on coverage scores |
+| `MediaStory.Turn3_Admit_PastRelationship` | Boolean | Disclosure during the turn 3 conversation with Renata |
+
+The ending can recalculate both compass scores. Editing one changes only its own saved scalar. The season scores and `MediaStoryUI.Compass_Player_X` and `_Y` remain independent. A dismissal and a later reinstatement can coexist. The editor does not infer a departure in the epilogue from either flag.
+
+The ratings graph reads `TV_Rating`, `TV_Rating_DangerThreshold` and the history string separately. The live panel reads the first two as optional integers. The indicator and the historical series are not substitutes for a missing score. `Sponsorship_Fines` stores a result code, including a pending value of -1. `Sponsorship_DealCount` can be recalculated from the agreements.
+
+## The Neutral Lens in 4.0.0 at launch
 
 The installed Windows Steam build 27088448 identifies the campaign as `StoryPack_Stories_NeutralLens`. Its story definition lists six variable sets: `MediaStory`, `MediaStoryIsolated`, `MediaStorySetup`, `MediaStoryText`, `MediaStoryUI` and `MediaStorySupport`. The installed variable catalog contains 353 integers, 3,768 booleans and three strings across these sets. The editor exposes numeric and boolean fields present in the save. It preserves strings, unrecognized namespaces and data belonging to other campaigns.
 

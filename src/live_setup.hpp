@@ -37,10 +37,15 @@ inline bool install(const fs::path& source, const fs::path& gameExe) {
         !fs::is_regular_file(host / L"interop" / L"Assembly-CSharp.dll"))
         throw WinFailure(text(L"请选择已配置 BepInEx 6 IL2CPP、且已完成首次启动的 Suzerain 游戏。",
                               L"Choose a Suzerain installation that has already run with BepInEx 6 IL2CPP."));
-    if (!fs::is_regular_file(host / L"interop" / L"VeinsRuntime.dll") ||
-        !fs::is_regular_file(host / L"interop" / L"Suzerain.Data.dll"))
-        throw WinFailure(text(L"此插件需要 Suzerain 4.0 的运行库。请按《实时面板.md》的说明生成新版 BepInEx 绑定后重试。",
-                              L"This plugin needs Suzerain 4.0 interop assemblies. Follow the setup steps in the bundled live panel guide."));
+    std::wstring missing;
+    for (const auto* name : {L"VeinsRuntime.dll", L"Suzerain.Data.dll", L"MoonSharp.dll"}) {
+        const auto binding = host / L"interop" / name;
+        if (!fs::is_regular_file(binding) || fs::file_size(binding) == 0)
+            missing += std::wstring(L"\r\n") + name;
+    }
+    if (!missing.empty())
+        throw WinFailure(text(L"请按《实时面板.md》重新生成 Suzerain 4.0 的 BepInEx 绑定。以下文件缺失或为空。",
+                              L"Regenerate the Suzerain 4.0 BepInEx bindings as described in the live panel guide. Missing or empty files.") + missing);
     const auto payload = readFile(source);
     const auto folder = host / L"plugins" / L"SuzerainSaveStudio";
     const auto target = folder / pluginName;

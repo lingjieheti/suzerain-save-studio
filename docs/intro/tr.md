@@ -4,9 +4,11 @@
 
 Eskiden *Suzerain* oynarken bir şeyi değiştirmek istediğimde çoğunlukla kayıt dosyasını düzenlerdim. Her değişiklikte kaydı iki kez yüklemem gerekiyordu. Bu işten sıkılınca bu aracı yaptım. Kayıt dosyalarınızı düzenleyebilir, oyun sırasında da kaynak miktarlarını doğrudan değiştirebilirsiniz. Seçim önizlemesini açtıktan sonra imleci bir seçeneğin üzerine getirip Ctrl tuşuna kısaca basarak o seçimin bilinen doğrudan etkilerini görebilirsiniz. Araçta birkaç küçük özellik daha var. [Önerilerinizi duymak isterim.](https://github.com/lingjieheti/suzerain-save-studio/issues)
 
-**[Windows 10/11 x64 için 0.26.3 önizleme sürümünü indir (ZIP)](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.3/SuzerainSaveStudio-0.26.3-Live-Preview-win-x64.zip)**
+**[Windows 10/11 x64 için 0.27.0 önizleme sürümünü indir (ZIP)](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.27.0/SuzerainSaveStudio-0.27.0-Live-Preview-win-x64.zip)**
 
-The Neutral Lens için kanal bütçesi, kişisel servet, stres, izlenme oranı ve ilişkiler dahil 18 temel alan düzenlenebilir. Bunları üçüncü örnek kayıtta deneyebilirsiniz.
+**v0.27.0 · Build 220**
+
+The Neutral Lens için kanal bütçesi, kişisel servet, stres, izlenme oranı ve ilişkiler dahil 37 temel alan düzenlenebilir. Bunları üçüncü örnek kayıtta deneyebilirsiniz.
 
 Kayıt seçim ekranında veya düzenleyicide **Görünüm** menüsünü açın. Dört renk temasının her birinde **Şeffaf**, **Buzlu** veya **Opak** görünümü seçebilirsiniz.
 

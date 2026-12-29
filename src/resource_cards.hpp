@@ -104,18 +104,18 @@ void drawResourceCard(const DRAWITEMSTRUCT& item){
     constexpr COLORREF dark[]={RGB(231,191,137),RGB(199,177,234),RGB(145,211,195)};
     constexpr COLORREF light[]={RGB(128,77,33),RGB(104,72,139),RGB(39,104,93)};
     const auto ink=card.enabled?(Theme::dark()?dark[i]:light[i]):Theme::dim;
-    const auto panel=glass::mix(Theme::panel,ink,pressed?.17:hot?.115:active?.078:.029);
-    const auto edge=glass::mix(Theme::line,ink,active?.64:hot?.45:.12);
+    const bool joined=workspaceGeometry().splitResources;
+    if(joined)fill(dc,item.rcItem,Theme::panel);
+    const auto panel=glass::mix(Theme::panel,ink,pressed?.17:hot?.115:active?.078:0.);
+    const auto edge=joined?panel:glass::mix(Theme::line,ink,active?.36:hot?.34:.05);
     const int w=MulDiv(item.rcItem.right,96,g.dpi),h=MulDiv(item.rcItem.bottom,96,g.dpi);
     const bool tall=h>=70;
     const int pad=tall && w>240?16:10;
     const int right=w-pad;
-    workspaceCard(dc,item.rcItem,panel,edge,tall?15:12);
-    if(active || focused){
-        const int inset=focused?3:1;
-        const auto ring=rect(inset,inset,w-2*inset,h-2*inset);
-        const auto color=focused?Theme::focus:edge;
-        workspaceCard(dc,ring,panel,color,tall?14:11);
+    workspaceCard(dc,item.rcItem,panel,edge,joined?11:tall?15:12);
+    if(focused){
+        const auto ring=rect(3,3,w-6,h-6);
+        roundSurface(dc,ring,panel,Theme::focus,px(joined?9:tall?12:9),px(2));
     }
 
     using icons::Symbol;
@@ -123,9 +123,9 @@ void drawResourceCard(const DRAWITEMSTRUCT& item){
                                         {Symbol::Coins,Symbol::Crown,Symbol::Bolt},
                                         {Symbol::Wallet,Symbol::Coins,Symbol::Pulse}};
     const int iconSize=tall?27:20,top=tall?10:5;
-    const auto tile=active?ink:glass::mix(panel,ink,.13);
+    const auto tile=active?ink:glass::mix(panel,ink,.12);
     workspaceCard(dc,rect(pad,top,iconSize,iconSize),tile,tile,tall?9:7);
-    const int inset=tall?5:3;
+    const int inset=tall?4:3;
     icons::draw(dc,iconsByCampaign[isNeutralLens()?2:isRizia()?1:0][i],
                 px(pad+inset),px(top+inset),px(iconSize-2*inset),active?Theme::panel:ink);
     const auto measure=[&](HFONT font,const std::wstring& s){
@@ -139,15 +139,14 @@ void drawResourceCard(const DRAWITEMSTRUCT& item){
         const int keyW=measure(g.small,card.shortcut)+13;
         if(labelX+measure(titleFont,card.name)+keyW+11<=right){
             const auto keyBox=rect(right-keyW,top+3,keyW,21);
-            workspaceCard(dc,keyBox,Theme::panel,glass::mix(panel,ink,.19),6);
-            literalText(dc,card.shortcut.c_str(),keyBox,g.small,ink,DT_CENTER);
+            literalText(dc,card.shortcut.c_str(),keyBox,g.small,Theme::muted,DT_RIGHT);
             end-=keyW+8;
         }
     }else if(!tall){
         amountW=std::min(std::max(25,measure(g.compactNumber,card.amount)+4),w/2-8);
         amountX=right-amountW;end=amountX-5;
     }
-    literalText(dc,card.name.c_str(),rect(labelX,top,end-labelX,iconSize),titleFont,ink);
+    literalText(dc,card.name.c_str(),rect(labelX,top,end-labelX,iconSize),titleFont,card.enabled?Theme::text:Theme::muted);
 
     const auto valueInk=card.outside?Theme::red:card.changed?ink:Theme::text;
     const std::wstring upper=card.secondary.empty()?card.detail:card.secondary;
