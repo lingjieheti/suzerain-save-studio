@@ -6,7 +6,11 @@ On Windows we constructed a mixed-campaign fixture from the 4,128 installed Neut
 
 The embedded practice save exercises category and Advanced searches, signed numbers, two independent switches, review and reopening with no changes to the original season scores or coordinates. The separate read-only suite passed 233 checks on private copies of 15 Sordland and six Rizia saves. All original file hashes matched afterwards.
 
-The live plugin compiled against bindings generated from the installed Build 220 game. The simulated suites cover rating and target availability, narrow layouts, campaign changes and write protection. The installer rejects incomplete bindings before copying any plugin. No gameplay session, actual DLC save reload or live in-game write was tested.
+The live plugin compiled against bindings generated from the installed Build 220 game. The simulated suites cover rating and target availability, narrow layouts, campaign changes and write protection. The installer rejects incomplete bindings before copying any plugin. The first in-game run exposed a missing IL2CPP span method in Unity's named focus controls. Switching to numeric control IDs restored the input area.
+
+On the Steam version of Build 220 we started a separate campaign in The Neutral Lens. On turn 1, step 1, the live panel matched the save for TV budget (4), personal wealth (2), stress (11), audience rating (0) and minimum target (14). We focused the input and pressed Up. Cancelling the preview left the budget at 4. Confirming a fresh preview changed it to 5. The −1 button and a second confirmation restored it to 4. Both writes were read back from the game. The other four values stayed unchanged. In a separate Rizia session we compared budget, authority, energy and public opinion with the save without writing resources.
+
+The desktop core skipped the temporary turn −1 autosave with an empty story pack and rejected writes to it. Private copies of the active and turn 1 saves each yielded 355 integers and 3,770 booleans including all four additions. For each copy, changing the budget from 4 to 5, reopening and restoring it to 4 reproduced the input byte for byte. This test did not cover loading a desktop-edited file back into the game or later story outcomes.
 
 ## v0.26.3 — Selecting a field by its full name
 

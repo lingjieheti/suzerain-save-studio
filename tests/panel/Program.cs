@@ -215,6 +215,41 @@ internal static class Program
             "Neither keyboard adjustment nor reset writes to the campaign");
     }
 
+    private static void NumericTextFocus()
+    {
+        int writes = VeinsRuntimeManager.Writes.Count;
+        Check(GUIUtility.keyboardControl == GUIUtility.TextId, "Reset focuses the numeric IMGUI control");
+        Key(KeyCode.Tab);
+        Check(GUIUtility.keyboardControl == 0, "Tab releases the native edit control");
+        GUIUtility.TextId++;
+        Key(KeyCode.Tab, shift: true);
+        Check(GUIUtility.keyboardControl == GUIUtility.TextId, "Shift+Tab uses the current field ID");
+        GUI.TypedText = "32";
+        Frame(EventType.Repaint);
+        Key(KeyCode.Return);
+        Check(GUIUtility.keyboardControl == 0 && GUI.Labels.Contains("27   →   32"),
+            "Preview releases native focus and displays the typed value");
+        GUIUtility.TextId++;
+        Key(KeyCode.Escape);
+        Check(GUIUtility.keyboardControl == GUIUtility.TextId && GUI.DisplayedDraft == "32",
+            "Escape focuses the restored text control and keeps the draft");
+        GUIUtility.keyboardControl = 901;
+        Click("Refresh");
+        Check(GUIUtility.keyboardControl == 901, "Refresh does not release another panel's control");
+        var rect = GUI.TextBounds;
+        var center = new Vector2(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        Frame(EventType.MouseDown, position: center);
+        Frame(EventType.MouseUp, position: center);
+        Check(GUIUtility.keyboardControl == GUIUtility.TextId, "Clicking the field acquires native focus");
+        Key(KeyCode.Escape);
+        Check(GUIUtility.keyboardControl == 0, "Closing the panel does not leave its field focused");
+        Frame(EventType.KeyDown, KeyCode.F8, control: true);
+        Frame(EventType.KeyUp, KeyCode.F8);
+        Frame(EventType.Repaint);
+        Check(GUIUtility.keyboardControl == 0 && GUI.DisplayedDraft == "27" &&
+              VeinsRuntimeManager.Writes.Count == writes, "Reopening the panel neither steals focus nor writes");
+    }
+
     private static void StaleAndInvalidDrafts()
     {
         Click("+1");
@@ -562,6 +597,7 @@ internal static class Program
                 DraftAndKeyboard();
                 ChoiceHints(temporary);
                 DraftTools();
+                NumericTextFocus();
                 StaleAndInvalidDrafts();
                 GroupedControlContrast();
                 Layouts(false);

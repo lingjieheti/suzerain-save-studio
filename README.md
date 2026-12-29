@@ -8,7 +8,7 @@
 
 打开里奇亚示例，点页面顶部的「能源」卡片，或按 **Ctrl+3**，就能直接改能源库存。按 **Enter** 暂存，按 **Ctrl+S** 查看库存和联动上限。选档时，点「回合」表头可把回合数大的存档排到前面，再点一次即可反向排序。文件名、战役和修改时间也能排序。
 
-**当前分支 v0.27.0 预览版** 支持《中立镜头》Build 220。在「高级字段」搜索 `Build 220` 或 `补丁2`，可以查看存档里已有的两项结局罗盘分值、记者反馈评分报告开关和第三回合感情线标记。实时面板可同时查看收视分值和当期目标。下方 v0.26.3 下载仍是前一版。
+**v0.27.0 预览版** 支持《中立镜头》Build 220。在「高级字段」搜索 `Build 220` 或 `补丁2`，可以查看存档里已有的两项结局罗盘分值、记者反馈评分报告开关和第三回合感情线标记。实时面板可同时查看收视分值和当期目标。
 
 玩 **The Neutral Lens** 时，在选档器输入 `TNL turn 3` 可以找到第三回合的 DLC 存档，也可以点第三个内置示例练习。编辑个人财富、电视台预算或压力时，输入框旁会显示这份存档记录的范围。[查看预算上限的界面实拍](docs/images/neutral-lens-resource-range.png)
 
@@ -16,7 +16,7 @@
 
 在选档窗口底部或编辑器左侧点 **赞助作者**，可离线查看微信赞赏码、PayPal 和 USDT 收款码。USDT 使用 **TRON（TRC20）** 网络。
 
-**[下载 v0.26.3 Windows 完整包](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.3/SuzerainSaveStudio-0.26.3-Live-Preview-win-x64.zip)** · [发布说明与 SHA-256](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.26.3) · [♡ 赞助作者](SPONSOR.md)
+**[下载 v0.27.0 Windows 完整包](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.27.0/SuzerainSaveStudio-0.27.0-Live-Preview-win-x64.zip)** · [发布说明与 SHA-256](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.27.0) · [♡ 赞助作者](SPONSOR.md)
 
 ![液态玻璃外观的 Windows 编辑器，里奇亚内置示例显示预算、权威和能源](docs/images/rizia-workspace.png)
 
@@ -80,17 +80,19 @@
 
 ## 兼容性与验证
 
-v0.26.1 改进了用键盘核对修改和取消备份恢复的操作。v0.26.0 的高级字段列表按需读取单元格，修改单项时保留滚动位置。我们用 4,096 个字段的合成存档测试搜索和清除筛选，并在模拟战役中检查了实时面板和选项提示。v0.26.0 插件仍待真实战役验证。[Windows 验证和计时结果](VALIDATION.md)
+v0.27.0 修复了 Build 220 中实时面板的数值输入区可能消失的问题。已在《中立镜头》第一回合用 **Ctrl+F8** 核对电视台预算、个人财富、压力、收视分值和最低收视目标。取消预览后，预算保持为 4。分别确认两次修改后，游戏回读结果为 **4 → 5 → 4**。
 
-此前已对 15 个索德兰和 6 个里奇亚存档进行只读验证，并在 Windows 桌面使用合成数据测试保存与恢复。已检查的真实存档版本为 `3.1.0.1.175` 和 `3.1.0.1.137`。桌面编辑器改动数值后重新进游戏读档的效果仍待验证。内置示例用于练习编辑流程。[字段依据](docs/FIELD-EVIDENCE.md) · [语言覆盖](docs/LANGUAGES.md)
+桌面编辑器可识别《中立镜头》第一回合的活动档和回合档。新建故事时，游戏会先写入一份缺少战役标识的临时档。选档器会跳过它，请等第一回合加载完成再选档。
 
-在真实索德兰战役副本中，0.13.1 完成了政府预算 **16 → 17 → 16** 和个人财富 **1 → 2 → 1** 两组测试。四次操作后，游戏原生顶栏和 Ctrl+F8 面板显示的数值均一致。里奇亚的预算、权威和能源已通过模拟验证，仍待真实战役实测。[验证记录](VALIDATION.md)
+此前已对 15 个索德兰和 6 个里奇亚存档进行只读验证，并在 Windows 桌面使用合成数据测试保存与恢复。这两类存档的版本为 `3.1.0.1.175` 和 `3.1.0.1.137`。桌面编辑器改动数值后重新进游戏读档的效果仍待验证。内置示例用于练习编辑流程。[字段依据](docs/FIELD-EVIDENCE.md) · [语言覆盖](docs/LANGUAGES.md)
+
+在真实索德兰战役副本中，0.13.1 完成了政府预算 **16 → 17 → 16** 和个人财富 **1 → 2 → 1** 两组测试。四次操作后，游戏原生顶栏和 Ctrl+F8 面板显示的数值均一致。在里奇亚第二回合核对了预算、权威、能源和民意，未改写资源。[验证记录](VALIDATION.md)
 
 ## English quick start
 
 Click a column heading to sort saves by file, campaign, turn or modification time. Click a resource card, or use **Ctrl+1 / Ctrl+2 / Ctrl+3** from a field page to edit the corresponding value. The Advanced list loads cell text on demand. Press **Enter** to stage a change without losing your place and **Ctrl+S** to review it.
 
-Press **Ctrl+F8** during a campaign to see its public opinion score when available. This read-only number is the game's internal score. In the desktop editor, search **Advanced** for `PO` to find the saved value.
+In The Neutral Lens, press **Ctrl+F8** to check the audience rating and minimum target. In Sordland or Rizia, the same shortcut shows the public opinion score when available. This read-only number is the game's internal score. In the desktop editor, search **Advanced** for `PO` to find the saved value.
 Start typing `Rizia auto turn 3` as soon as the save picker opens. Results use your latest search when the scan finishes. Add a local date or time from the **Modified** column, such as `18:45`, to distinguish saves from the same turn. Paste a guide entry such as `["BaseGame.GovernmentBudget"]=20` into **Advanced** to find that exact field. Enter your preferred amount in the inspector to make the edit.
 
 Bookmark any available field in its inspector and find it again under **Advanced** with the favorites filter. Favorites are stored per campaign. In the live panel, use **−5, −1, +1, +5** to prepare a change, then preview and confirm it.

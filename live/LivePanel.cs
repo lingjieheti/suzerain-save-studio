@@ -42,6 +42,8 @@ namespace SuzerainSaveStudio.Live
         private float width;
         private Feedback feedback;
         private string focused = "", activate = "";
+        private int valueControl;
+        private bool focusValueOnDraw;
         private GUIStyle title, number, comparison, fieldName, body, caption, rightCaption, action, primaryAction, themeLabel, input;
         private GUIStyle deltaLabel, warningLabel, successLabel;
         private GameObject pointerCanvas;
@@ -86,8 +88,23 @@ namespace SuzerainSaveStudio.Live
         {
             visible = false;
             confirming = false;
-            focused = "";
+            ChangeFocus("");
             if (pointerCanvas != null) pointerCanvas.SetActive(false);
+        }
+
+        // Unity 6000.3.27's generated named-focus bindings call a missing
+        // ReadOnlySpan method. Only release the IMGUI ID owned by this panel.
+        [HideFromIl2Cpp]
+        private void ChangeFocus(string id)
+        {
+            focused = id;
+            focusValueOnDraw = id == "value";
+            if (!focusValueOnDraw && valueControl != 0)
+            {
+                if (Event.current != null && GUIUtility.keyboardControl == valueControl)
+                    GUIUtility.keyboardControl = 0;
+                valueControl = 0;
+            }
         }
 
         [HideFromIl2Cpp]
@@ -157,7 +174,7 @@ namespace SuzerainSaveStudio.Live
             if (!visible) return;
             if (ev.type == EventType.KeyDown && ev.keyCode == KeyCode.Escape)
             {
-                if (confirming) { confirming = false; focused = "value"; GUI.FocusControl("value"); }
+                if (confirming) { confirming = false; ChangeFocus("value"); }
                 else ClosePanel();
                 ev.Use();
                 if (!visible) return;
@@ -300,8 +317,7 @@ namespace SuzerainSaveStudio.Live
             confirming = false;
             previewBasis = null;
             stepBasis = null;
-            focused = "";
-            GUI.FocusControl("");
+            ChangeFocus("");
         }
 
         [HideFromIl2Cpp]
@@ -404,9 +420,8 @@ namespace SuzerainSaveStudio.Live
                 proposed.ToString(CultureInfo.InvariantCulture);
             previewBasis = snapshot;
             confirming = true;
-            focused = "cancel";
+            ChangeFocus("cancel");
             Notice("","");
-            GUI.FocusControl("");
         }
 
         [HideFromIl2Cpp]
@@ -463,8 +478,7 @@ namespace SuzerainSaveStudio.Live
                 order.Add("choice-hints");
                 int index = order.IndexOf(focused);
                 if (index < 0) index = ev.shift ? 0 : -1;
-                focused = order[(index+(ev.shift?-1:1)+order.Count)%order.Count];
-                GUI.FocusControl(focused == "value" ? "value" : "");
+                ChangeFocus(order[(index+(ev.shift?-1:1)+order.Count)%order.Count]);
                 ev.Use();
                 return;
             }
@@ -565,8 +579,7 @@ namespace SuzerainSaveStudio.Live
         {
             if (mouseDown && rect.Contains(groupMouse) && Event.current.type == EventType.MouseDown)
             {
-                focused = id;
-                GUI.FocusControl("");
+                ChangeFocus(id);
             }
             bool hit = GUI.Button(rect,text,style);
             return hit || activate == id;
@@ -659,7 +672,7 @@ namespace SuzerainSaveStudio.Live
                 if (enabled && Press(r,field.Key,"",action) && !selected)
                 {
                     Select(field);
-                    focused = field.Key;
+                    ChangeFocus(field.Key);
                     Notice("","");
                 }
                 float pad = cell >= 128 ? 12 : 7;
@@ -724,7 +737,7 @@ namespace SuzerainSaveStudio.Live
                 float confirmW = Math.Min(188,inside-84);
                 if (Button(new Rect(x+inside-confirmW-84,237,77,32),"cancel",T("取消","Cancel")))
                 {
-                    confirming=false; focused="preview";
+                    confirming=false; ChangeFocus("preview");
                 }
                 if (Button(new Rect(x+inside-confirmW,237,confirmW,32),"confirm",
                     T("确认写入游戏","Confirm write to game"),true)) Confirm();
@@ -743,10 +756,19 @@ namespace SuzerainSaveStudio.Live
             }
             if (rangeText != "") DrawFittedLabel(new Rect(x+83,173,inside-83,22),rangeText,rightCaption);
             Rect edit = new Rect(x,197,inside,33);
-            if (mouseDown && edit.Contains(groupMouse) && Event.current.type == EventType.MouseDown) focused="value";
+            if (mouseDown && edit.Contains(groupMouse) && Event.current.type == EventType.MouseDown) ChangeFocus("value");
             bool editing = focused == "value";
             PaperBox(edit,palette.Background,editing ? palette.Accent : palette.Border,6,editing ? 2 : 1);
-            GUI.SetNextControlName("value");
+            // Follow GUI.TextField's own call sequence, keeping the control
+            // ID so Tab, Escape and Reset can focus the native text editor.
+            var text = GUIContent.Temp(draft);
+            int control = GUIUtility.GetControlID(FocusType.Keyboard,edit);
+            if (focusValueOnDraw)
+            {
+                GUIUtility.keyboardControl = control;
+                focusValueOnDraw = false;
+            }
+            valueControl = editing ? control : 0;
             var settings = GUI.skin.settings;
             var oldCursor = settings.cursorColor;
             var oldSelection = settings.selectionColor;
@@ -755,7 +777,8 @@ namespace SuzerainSaveStudio.Live
             {
                 settings.cursorColor=palette.Text;
                 settings.selectionColor=palette.TextSelection;
-                entered=GUI.TextField(edit,draft,12,input);
+                GUI.DoTextField(edit,control,text,false,12,input);
+                entered = text.text;
             }
             finally { settings.cursorColor=oldCursor; settings.selectionColor=oldSelection; }
             if (entered != draft)
@@ -830,8 +853,7 @@ namespace SuzerainSaveStudio.Live
             {
                 Select(selected);
                 Notice("草稿已还原为当前值。","Draft reset to the current value.");
-                focused = "value";
-                GUI.FocusControl("value");
+                ChangeFocus("value");
             }
             Fill(new Rect(Inset,329,content,1),palette.Border);
             GUI.Label(new Rect(Inset,336,41,28),T("外观","Theme"),caption);
