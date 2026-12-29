@@ -6,7 +6,9 @@
 
 [Windows 10 / 11 x64 미리 보기 버전 다운로드](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.3/SuzerainSaveStudio-0.26.3-Live-Preview-win-x64.zip)
 
-The Neutral Lens 저장 파일에서 방송국 예산, 개인 자산, 스트레스, 시청률, 인물 관계 등 주요 항목 18개를 편집할 수 있습니다. 저장 파일 선택 화면에서 세 번째 예제를 열어 보세요.
+**v0.27.0 · Build 220**
+
+The Neutral Lens 저장 파일에서 방송국 예산, 개인 자산, 스트레스, 시청률, 인물 관계 등 주요 항목 37개를 편집할 수 있습니다. 저장 파일 선택 화면에서 세 번째 예제를 열어 보세요.
 
 저장 파일 선택 창이나 편집기의 **테마** 메뉴에서 네 가지 색상 테마에 **투명**, **반투명**, **단색** 중 하나를 조합할 수 있습니다.
 

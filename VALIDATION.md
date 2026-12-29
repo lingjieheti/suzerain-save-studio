@@ -1,5 +1,13 @@
 # Windows validation
 
+## v0.27.0 — The Neutral Lens, Build 220
+
+On Windows we constructed a mixed-campaign fixture from the 4,128 installed Neutral Lens definitions in Steam build 27411434. We changed and reopened all 4,125 integer and boolean fields, preserving the three strings and every byte outside the intended values. All 37 common fields passed individual edits. Three patch batches, undo and redo, and rejection in all six cross-campaign directions passed. The launch fixture still exposes its original 4,121 scalars and 33 of the current common fields. Edits cannot create any of the four absent keys.
+
+The embedded practice save exercises category and Advanced searches, signed numbers, two independent switches, review and reopening with no changes to the original season scores or coordinates. The separate read-only suite passed 233 checks on private copies of 15 Sordland and six Rizia saves. All original file hashes matched afterwards.
+
+The live plugin compiled against bindings generated from the installed Build 220 game. The simulated suites cover rating and target availability, narrow layouts, campaign changes and write protection. The installer rejects incomplete bindings before copying any plugin. No gameplay session, actual DLC save reload or live in-game write was tested.
+
 ## v0.26.3 — Selecting a field by its full name
 
 In the public v0.26.2 Windows editor, we selected the per-turn budget in the Rizia sample, entered `RiziaDLC.Resources_Budget` in search and pressed Down and Enter. The editor kept the per-turn value **6** selected instead of the balance **10**. The Neutral Lens sample similarly kept the TV budget cap **15** selected instead of the balance **4**. In the full synthetic Sordland fixture, searching for `BaseGame.Agnolia_TradeDeal` selected a numeric negotiation score ahead of the Boolean flag. On the English Economy page in the Sordland demo, `ED` matched Education and `+2 GB` returned no results.

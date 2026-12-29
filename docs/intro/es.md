@@ -6,7 +6,9 @@ Antes, para cambiar algo en mis partidas de *Suzerain*, casi siempre editaba el 
 
 **[Descargar la versión preliminar 0.26.3 para Windows 10/11 (x64)](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.3/SuzerainSaveStudio-0.26.3-Live-Preview-win-x64.zip)**
 
-The Neutral Lens incorpora 18 campos habituales, entre ellos el presupuesto de televisión, el patrimonio personal, el estrés, la audiencia y las relaciones. Puedes probarlos en la tercera partida de ejemplo.
+**v0.27.0 · Build 220**
+
+The Neutral Lens incorpora 37 campos habituales, entre ellos el presupuesto de televisión, el patrimonio personal, el estrés, la audiencia y las relaciones. Puedes probarlos en la tercera partida de ejemplo.
 
 En el selector de partidas o en el editor, abre **Apariencia**. Puedes combinar cualquiera de los cuatro temas de color con el acabado **Claro**, **Esmerilado** u **Opaco**.
 

@@ -6,7 +6,9 @@
 
 [下載 Windows 10 / 11 x64 預覽版](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.3/SuzerainSaveStudio-0.26.3-Live-Preview-win-x64.zip)
 
-The Neutral Lens 新增 18 個常用欄位，包括電視台預算、個人財富、壓力、收視率和人物關係。可從選檔視窗開啟第三個內建範例。
+**v0.27.0 · Build 220**
+
+The Neutral Lens 新增 37 個常用欄位，包括電視台預算、個人財富、壓力、收視率和人物關係。可從選檔視窗開啟第三個內建範例。
 
 選檔視窗和編輯器都可以從「外觀」選擇「通透」「柔霧」或「純色」，四套配色都適用。
 

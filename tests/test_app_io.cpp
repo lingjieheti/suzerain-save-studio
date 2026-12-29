@@ -181,8 +181,13 @@ int main(int argc,char** argv){
         fs::create_directories(host/"core");fs::create_directories(host/"interop");
         write(gameFolder/"GameAssembly.dll","fixture");write(host/"core"/"BepInEx.Unity.IL2CPP.dll","fixture");
         write(host/"interop"/"Assembly-CSharp.dll","fixture");
-          rejects([&]{live_setup::install(payload,gameExe);},"Setup accepted pre-4.0 game bindings");
-          write(host/"interop"/"VeinsRuntime.dll","fixture");write(host/"interop"/"Suzerain.Data.dll","fixture");
+        rejects([&]{live_setup::install(payload,gameExe);},"Setup accepted pre-4.0 game bindings");
+        write(host/"interop"/"VeinsRuntime.dll","fixture");write(host/"interop"/"Suzerain.Data.dll","fixture");
+        rejects([&]{live_setup::install(payload,gameExe);},"Setup accepted missing MoonSharp binding");
+        write(host/"interop"/"MoonSharp.dll","");
+        rejects([&]{live_setup::install(payload,gameExe);},"Setup accepted empty MoonSharp binding");
+        check(!fs::exists(host/"plugins"),"Setup touched an incomplete 4.0 installation");
+        write(host/"interop"/"MoonSharp.dll","fixture");
         check(live_setup::install(payload,gameExe)&&readFile(installed)==readFile(payload),"Plugin installation");
         check(!live_setup::install(payload,gameExe),"Setup should recognize an identical installation");
         write(installed,"older user-controlled plugin");

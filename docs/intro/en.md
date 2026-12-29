@@ -6,7 +6,9 @@ I used to edit my *Suzerain* saves by hand. Loading the same save twice every ti
 
 **[Download the Windows 10/11 x64 preview](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.3/SuzerainSaveStudio-0.26.3-Live-Preview-win-x64.zip)** · [Release notes and checksum](https://github.com/lingjieheti/suzerain-save-studio/releases/tag/v0.26.3)
 
-The Neutral Lens adds 18 commonly used fields including TV budget, stress, personal wealth, audience rating and relationships. Open the third practice save to try the two budget and stress shortcuts.
+**v0.27.0 · Build 220**
+
+The Neutral Lens adds 37 commonly used fields including TV budget, stress, personal wealth, audience rating and relationships. Open the third practice save to try the two budget and stress shortcuts.
 
 Sort saves by clicking the file, campaign, turn or modification time heading. On a field page, press **Ctrl+1 / Ctrl+2 / Ctrl+3** to jump to the resource cards from left to right. Press **Enter** to stage the edit and **Ctrl+S** to review it.
 

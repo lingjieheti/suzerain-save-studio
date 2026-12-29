@@ -23,7 +23,7 @@ namespace SuzerainSaveStudio.Live
         private bool confirming, draftEdited, painting;
         private bool labelsChinese;
         private Snapshot labelsFor;
-        private string campaignText, opinionText, rangeText, rangeKey, statusText;
+        private string campaignText, scoreText, compactScoreText, rangeText, rangeKey, statusText;
         private string confirmHeading, confirmValues;
         private bool confirmChinese;
         private readonly System.Collections.Generic.List<string> focusOrder = new(20);
@@ -260,8 +260,22 @@ namespace SuzerainSaveStudio.Live
             campaignText = story.Length == 0 ? T("等待战役","Waiting for a campaign") : story;
             if (story.Length > 0 && snapshot.Turn > 0 && snapshot.Step > 0)
                 campaignText += "  ·  "+T("回合 ","Turn ")+snapshot.Turn+"  ·  "+T("步骤 ","Step ")+snapshot.Step;
-            opinionText = snapshot?.PublicOpinion is double score
+            compactScoreText = null;
+            scoreText = snapshot?.PublicOpinion is double score
                 ? T("民意分值  ","Public opinion score  ")+score.ToString("G12",CultureInfo.InvariantCulture) : null;
+            if (snapshot?.Story == LiveGame.NeutralLens)
+            {
+                string rating = snapshot.TvRating?.ToString(CultureInfo.InvariantCulture);
+                string target = snapshot.MinimumAudienceTarget?.ToString(CultureInfo.InvariantCulture);
+                if (rating != null) scoreText = T("收视分值  ","TV rating  ")+rating;
+                if (target != null && rating == null)
+                    scoreText = T("最低收视目标  ","Minimum TV rating  ")+target;
+                else if (target != null)
+                {
+                    scoreText += T("  ·  最低收视目标  ","  ·  Minimum target  ")+target;
+                    compactScoreText = T("收视 ","Rating ")+rating+T(" · 目标 "," · Min ")+target;
+                }
+            }
             int count = snapshot?.Fields.Count ?? 0;
             if (fieldValues.Length < count)
             {
@@ -596,7 +610,7 @@ namespace SuzerainSaveStudio.Live
                 ClosePanel(); return;
             }
             PrepareLabels();
-            float metadataTop = opinionText != null ? 44 : 51;
+            float metadataTop = scoreText != null ? 44 : 51;
             if (Button(new Rect(width-Inset-68,metadataTop,68,26),"refresh",T("刷新","Refresh"),quiet:true))
             {
                 Refresh();
@@ -605,8 +619,8 @@ namespace SuzerainSaveStudio.Live
             bool ready = snapshot?.CanEdit == true;
             Fill(new Rect(Inset,metadataTop+10,7,7),ready ? palette.Success : palette.Muted,3.5f);
             DrawFittedLabel(new Rect(Inset+14,metadataTop,content-84,26),campaignText,caption);
-            if (opinionText != null)
-                DrawFittedLabel(new Rect(Inset+14,70,content-14,17),opinionText,caption);
+            if (scoreText != null)
+                DrawFittedLabel(new Rect(Inset+14,70,content-14,17),scoreText,caption,compactScoreText);
             bool hasFields = snapshot != null && snapshot.Fields.Count > 0;
             if (hasFields) DrawFields(content,ready);
             var selected = ready ? snapshot.Find(key) : null;
@@ -668,7 +682,7 @@ namespace SuzerainSaveStudio.Live
         }
 
         [HideFromIl2Cpp]
-        private void DrawFittedLabel(Rect rect,string value,GUIStyle style)
+        private void DrawFittedLabel(Rect rect,string value,GUIStyle style,string compact = null)
         {
             if (!painting || value.Length <= 5) { GUI.Label(rect,value,style); return; }
             int normalSize = style.fontSize;
@@ -680,6 +694,11 @@ namespace SuzerainSaveStudio.Live
                 textWidths[measurementKey] = measured;
             }
             if (measured <= rect.width) { GUI.Label(rect,value,style); return; }
+            if (compact != null)
+            {
+                DrawFittedLabel(rect,compact,style);
+                return;
+            }
             try
             {
                 style.fontSize = Math.Max(11,(int)(normalSize*rect.width/measured));

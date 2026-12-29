@@ -6,7 +6,7 @@
 #include "save_backup.hpp"
 #include <unordered_map>
 // Native UI. File bytes and history are handled by the independent core modules.
-constexpr wchar_t APP_VERSION[] = L"0.26.3";
+constexpr wchar_t APP_VERSION[] = L"0.27.0";
 constexpr UINT reconcilePendingRowsMessage=WM_APP+3;
 constexpr UINT gridValidationMessage=WM_APP+4;
 enum { NAV_BASE=200, HISTORY_UNDO=220, HISTORY_REDO, CONFIRM_SAVE, PATCH_IMPORT,
@@ -707,6 +707,15 @@ void appendFieldRows(){
             auto& caption=captionFor(field);
             if(caption.searchText.empty()){
                 auto search=caption.label+L"|"+wide(field.key);
+                if(isNeutralLens()){
+                    // Keep both the English catalog and the old generated labels searchable.
+                    if(const auto* def=definition(field.key)){
+                        search+=L"|";search+=def->label;
+                        auto oldLabel=advancedZhLabel(field.key);
+                        search+=L"|"+oldLabel;
+                        if(i18n::language==1)search+=L"|"+i18n::traditional(oldLabel);
+                    }
+                }
                 const auto aliases = resourceSearchAliases(field.key);
                 if (!aliases.empty()) {
                     search += L"|" + aliases;
@@ -854,7 +863,7 @@ void setHelp(){
         L"Ctrl+R  重新载入     Ctrl+Z / Y  撤销 / 重做\r\n"
         L"Ctrl+1 / 2 / 3  定位资源并编辑\r\n"
         L"Enter  应用输入\r\n\r\n"
-        L"0.26.3 Preview · Windows 10 / 11 x64\r\n"
+        L"0.27.0 Preview · Windows 10 / 11 x64\r\n"
         L"未完成游戏读档验证。";
     std::wstring crlf;for(wchar_t c:s){if(c==L'\n'&&(crlf.empty()||crlf.back()!=L'\r'))crlf+=L'\r';crlf+=c;}setText(g.helpText,crlf);SendMessageW(g.helpText,EM_SETSEL,0,0);SendMessageW(g.helpText,EM_SCROLLCARET,0,0);
 }

@@ -6,7 +6,9 @@ Avant, pour changer quelque chose dans mes parties de *Suzerain*, je passais sur
 
 **[Télécharger la version préliminaire 0.26.3 pour Windows 10/11 (x64)](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.3/SuzerainSaveStudio-0.26.3-Live-Preview-win-x64.zip)**
 
-The Neutral Lens propose 18 champs courants, dont le budget de la chaîne, la fortune personnelle, le stress, l’audience et les relations. Le troisième exemple permet de les essayer.
+**v0.27.0 · Build 220**
+
+The Neutral Lens propose 37 champs courants, dont le budget de la chaîne, la fortune personnelle, le stress, l’audience et les relations. Le troisième exemple permet de les essayer.
 
 Dans la fenêtre de sélection des sauvegardes ou dans l’éditeur, ouvrez **Apparence**. Chacun des quatre thèmes propose les finitions **Clair**, **Dépoli** et **Opaque**.
 

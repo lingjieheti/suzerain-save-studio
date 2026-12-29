@@ -6,7 +6,9 @@
 
 [Windows 10 / 11 x64 プレビュー版をダウンロード](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.3/SuzerainSaveStudio-0.26.3-Live-Preview-win-x64.zip)
 
-The Neutral Lens のセーブに対応しました。テレビ局の予算、個人資産、ストレス、視聴率、人間関係など、18 項目を編集できます。セーブ選択画面の 3 つ目のサンプルで試せます。
+**v0.27.0 · Build 220**
+
+The Neutral Lens のセーブに対応しました。テレビ局の予算、個人資産、ストレス、視聴率、人間関係など、37 項目を編集できます。セーブ選択画面の 3 つ目のサンプルで試せます。
 
 セーブ選択画面やエディターの「外観」で、4 種類の配色それぞれに「クリア」「すりガラス」「単色」のいずれかを組み合わせられます。
 

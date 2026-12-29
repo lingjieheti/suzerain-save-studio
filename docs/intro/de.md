@@ -6,7 +6,9 @@ Früher habe ich in *Suzerain* fast alles über die Spielstände geändert. Nach
 
 **[Vorschauversion 0.26.3 für Windows 10/11 (x64) herunterladen](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.3/SuzerainSaveStudio-0.26.3-Live-Preview-win-x64.zip)**
 
-Für The Neutral Lens stehen 18 häufig genutzte Felder bereit, darunter TV-Budget, Privatvermögen, Stress, Einschaltquote und Beziehungen. Im dritten Beispielspielstand können Sie die Änderungen ausprobieren.
+**v0.27.0 · Build 220**
+
+Für The Neutral Lens stehen 37 häufig genutzte Felder bereit, darunter TV-Budget, Privatvermögen, Stress, Einschaltquote und Beziehungen. Im dritten Beispielspielstand können Sie die Änderungen ausprobieren.
 
 Im Auswahlfenster für Spielstände und im Editor stehen unter **Design** für jedes der vier Farbthemen die Varianten **Klar**, **Mattiert** und **Deckend** zur Wahl.
 

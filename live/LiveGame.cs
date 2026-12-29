@@ -27,6 +27,8 @@ public sealed class Snapshot
     public int Turn { get; }
     public int Step { get; }
     public double? PublicOpinion { get; }
+    public int? TvRating { get; }
+    public int? MinimumAudienceTarget { get; }
     public bool CanEdit => LoadedData != null && Fields.Count > 0;
     public string Status { get; }
     public IReadOnlyList<LiveField> Fields { get; }
@@ -38,12 +40,15 @@ public sealed class Snapshot
 
     internal Snapshot(string status, string story = "", int turn = 0, int step = 0,
         List<LiveField> fields = null, SaveData data = null, StepEntry loadedStep = null,
-        int sceneHandle = 0, int flowId = 0, double? publicOpinion = null)
+        int sceneHandle = 0, int flowId = 0, double? publicOpinion = null,
+        int? tvRating = null, int? minimumAudienceTarget = null)
     {
         Story = story;
         Turn = turn;
         Step = step;
         PublicOpinion = publicOpinion;
+        TvRating = tvRating;
+        MinimumAudienceTarget = minimumAudienceTarget;
         Fields = fields == null
             ? (IReadOnlyList<LiveField>)Array.Empty<LiveField>()
             : fields.AsReadOnly();
@@ -85,6 +90,8 @@ public static class LiveGame
     internal const string TvBudget = "MediaStory.TV_Budget";
     internal const string Wealth = "MediaStory.Ilias_PersonalWealth";
     internal const string Stress = "MediaStory.Ilias_Stress";
+    private const string TvRating = "MediaStory.TV_Rating";
+    private const string MinimumAudienceTarget = "MediaStory.TV_Rating_DangerThreshold";
     private const string GovernmentBudget = "BaseGame.GovernmentBudget";
     private const string Inactive = "请载入战役。 / Load a campaign.";
     private const string Stale = "战役或回合已切换，请刷新。 / Session changed. Refresh.";
@@ -134,6 +141,14 @@ public static class LiveGame
             // An optional indicator can be unavailable while the resource slots are still usable.
             return null;
         }
+    }
+
+    // The raw audience score and the board's target are independent. Neither
+    // can be reconstructed from the HUD band or belongs in the editable list.
+    private static int? ReadOptionalInteger(string key)
+    {
+        try { return ReadInteger(key, out var value) ? value : null; }
+        catch (Exception) { return null; }
     }
 
     public static Snapshot Read()
@@ -188,7 +203,9 @@ public static class LiveGame
             string status = fields.Count == expectedCount ? "" :
                 "部分数值尚未就绪。 / Some fields are unavailable.";
             return new Snapshot(status, story, turn, step, fields, data, currentStep,
-                scene.handle, flow.GetInstanceID(), ReadPublicOpinion(story));
+                scene.handle, flow.GetInstanceID(), ReadPublicOpinion(story),
+                story == NeutralLens ? ReadOptionalInteger(TvRating) : null,
+                story == NeutralLens ? ReadOptionalInteger(MinimumAudienceTarget) : null);
         }
         catch (Exception)
         {

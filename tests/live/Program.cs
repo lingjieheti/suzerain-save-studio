@@ -207,6 +207,70 @@ internal static class Program
         Check(!LiveGame.Read().CanEdit, "DLC flow and loaded save must agree");
     }
 
+    private static void NeutralLensRatings()
+    {
+        const string rating = "MediaStory.TV_Rating", target = "MediaStory.TV_Rating_DangerThreshold";
+        const string band = "MediaStory.TV_Rating_Indicator";
+        Game(LiveGame.NeutralLens);
+        VeinsRuntimeManager.Put(LiveGame.TvBudget, 4);
+        VeinsRuntimeManager.Put(LiveGame.TvBudget + "_Min", 0);
+        VeinsRuntimeManager.Put(LiveGame.TvBudget + "_Max", 15);
+        VeinsRuntimeManager.Put(band, 3);
+        VeinsRuntimeManager.Put("BaseGame.Public_Opinion", 17);
+        void Read(int? expectedRating, int? expectedTarget, string reason)
+        {
+            var current = LiveGame.Read();
+            Check(current.TvRating == expectedRating && current.MinimumAudienceTarget == expectedTarget &&
+                  current.PublicOpinion == null, reason);
+        }
+        Read(null, null, "A HUD band and foreign opinion are not audience scores");
+        VeinsRuntimeManager.Put(rating, 0);
+        Read(0, null, "Zero is a valid rating and there is no assumed target");
+        VeinsRuntimeManager.Put(target, 14);
+        var view = LiveGame.Read();
+        Read(0, 14, "Build 220 exposes two independent audience values");
+        Check(view.CanEdit && view.Fields.Count == 1 && view.Find(LiveGame.TvBudget) != null,
+            "Only available resources participate in editing");
+        foreach (var key in new[] { rating, target, band })
+            Reject(view, key, 8, "Audience metadata is read-only");
+        foreach (var key in new[] { rating, target })
+        {
+            void Missing() => Read(key == rating ? null : 0, key == target ? null : 14,
+                "An invalid or unavailable indicator does not affect its sibling");
+            VeinsRuntimeManager.UnreadableKey = key;
+            Missing();
+            VeinsRuntimeManager.UnreadableKey = null;
+            VeinsRuntimeManager.Variables.Remove(key);
+            Missing();
+            VeinsRuntimeManager.Variables[key] = new DynValue { Type = DataType.String };
+            Missing();
+            foreach (double invalid in new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity,
+                         1.25, int.MaxValue + 1d, int.MinValue - 1d })
+            {
+                VeinsRuntimeManager.Put(key, invalid);
+                Missing();
+            }
+            VeinsRuntimeManager.Put(key, key == rating ? 0 : 14);
+        }
+        VeinsRuntimeManager.Put(rating, int.MinValue);
+        VeinsRuntimeManager.Put(target, int.MaxValue);
+        Read(int.MinValue, int.MaxValue, "The full integer range is preserved");
+        Check(VeinsRuntimeManager.Writes.Count == 0 && LiveGame.TrySet(view, LiveGame.TvBudget, 5, out _) &&
+              VeinsRuntimeManager.Writes.SequenceEqual(new[] { LiveGame.TvBudget }),
+              "Changing audience indicators neither writes nor invalidates a budget preview");
+        File.saveData.currentStoryPack = Sordland;
+        Read(null, null, "A mismatched loaded save hides both audience values");
+        File.saveData = null;
+        Read(null, null, "An unloaded save hides both audience values");
+        foreach (var story in new[] { Sordland, Rizia })
+        {
+            Game(story);
+            VeinsRuntimeManager.Put(rating, 42);
+            VeinsRuntimeManager.Put(target, 10);
+            Read(null, null, "Foreign audience values stay hidden in " + story);
+        }
+    }
+
     private static void DraftSteps()
     {
         Game(Sordland);
@@ -290,6 +354,7 @@ internal static class Program
     {
         ActivityAndIdentity();
         NeutralLensResources();
+        NeutralLensRatings();
         PublicOpinion();
         Values();
         DraftSteps();

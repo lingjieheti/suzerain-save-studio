@@ -6,7 +6,9 @@ Eskiden *Suzerain* oynarken bir şeyi değiştirmek istediğimde çoğunlukla ka
 
 **[Windows 10/11 x64 için 0.26.3 önizleme sürümünü indir (ZIP)](https://github.com/lingjieheti/suzerain-save-studio/releases/download/v0.26.3/SuzerainSaveStudio-0.26.3-Live-Preview-win-x64.zip)**
 
-The Neutral Lens için kanal bütçesi, kişisel servet, stres, izlenme oranı ve ilişkiler dahil 18 temel alan düzenlenebilir. Bunları üçüncü örnek kayıtta deneyebilirsiniz.
+**v0.27.0 · Build 220**
+
+The Neutral Lens için kanal bütçesi, kişisel servet, stres, izlenme oranı ve ilişkiler dahil 37 temel alan düzenlenebilir. Bunları üçüncü örnek kayıtta deneyebilirsiniz.
 
 Kayıt seçim ekranında veya düzenleyicide **Görünüm** menüsünü açın. Dört renk temasının her birinde **Şeffaf**, **Buzlu** veya **Opak** görünümü seçebilirsiniz.
 

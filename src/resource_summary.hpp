@@ -60,6 +60,24 @@ inline const char* sordlandGuideKey(std::wstring_view query) {
 }
 
 inline std::wstring resourceSearchAliases(std::string_view key) {
+    if (key == "MediaStory.Compass_Truth" || key == "MediaStory.Compass_Edge" ||
+        key == "MediaStory.CorrespondentFeedback_ScoreReports_Enabled" ||
+        key == "MediaStory.Turn3_Admit_PastRelationship") {
+        std::wstring tags = L"Build 220|Patch 2|补丁2|補丁2|";
+        if (key == "MediaStory.Compass_Truth") return tags + L"罗盘真实|罗盘真相|compass truth";
+        if (key == "MediaStory.Compass_Edge") return tags + L"罗盘煽情|罗盘猎奇|compass edge";
+        if (key == "MediaStory.Turn3_Admit_PastRelationship") return tags + L"第3回合|旧情|前任|雷娜塔|Renata|阿丽娜|Alina";
+        return tags + L"记者评分|特派员|反馈报告|score reports";
+    }
+    if (key == "MediaStory.Turn03_AN_TapeSupply") return L"录音带|磁带|录音余量|tape supply";
+    if (key == "MediaStory.TV_Rating") return L"收视率|收視率|收视分值|TV ratings|audience score";
+    if (key == "MediaStory.TV_Rating_DangerThreshold") return L"收视红线|收視紅線|收视目标|ratings target";
+    if (key == "MediaStory.Sponsorship_DealCount") return L"赞助合同|贊助合約|赞助数量|sponsor count";
+    if (key == "MediaStory.Renata_Reinstated") return L"雷娜塔回归|雷娜塔复聘|Renata rehired";
+    if (key == "MediaStory.NewDirector_Renata") return L"雷娜塔升职|雷娜塔台长|Renata director";
+    if (key == "MediaStoryIsolated.Epilogue_Renata_Left") return L"雷娜塔离开|雷娜塔离职|Renata departure";
+    if (key == "MediaStoryUI.Compass_Player_X") return L"结局坐标X|罗盘X|结局定位|compass X";
+    if (key == "MediaStoryUI.Compass_Player_Y") return L"结局坐标Y|罗盘Y|结局定位|compass Y";
     if (key == "BaseGame.GovernmentBudget") return L"GB";
     if (key == "BaseGame.PersonalWealth") return L"PW";
     if (key == "BaseGame.Economy") return L"Economic Development|经济发展";
