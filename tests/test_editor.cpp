@@ -273,7 +273,15 @@ void testResourceCards(){
 void testWorkspaceComparison(){
     const int language=i18n::language;
     RECT original{};GetWindowRect(g.win,&original);
-    SetWindowPos(g.win,nullptr,0,0,px(1280),px(900),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);
+    // The hidden window may be wider than a hosted runner's virtual desktop.
+    // Skip the default tracking limit for this resize only. WM_SIZE still
+    // lays out the real controls using the actual client area and DPI.
+    const int width=px(1280),height=px(900);
+    RECT resized{};
+    check(SetWindowPos(g.win,nullptr,0,0,width,height,
+                       SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_NOSENDCHANGING) &&
+          GetWindowRect(g.win,&resized) && resized.right-resized.left==width && resized.bottom-resized.top==height,
+          "The hidden editor reaches the requested wide window size");
     navigate(0);
     loadDocumentBytes(demo::bytes(demo::rizia),{},demo::rizia);
     const auto bytes=g.doc->original;
@@ -288,6 +296,7 @@ void testWorkspaceComparison(){
     check(!g.editingDirty && selectedValues().before==L"10" && selectedValues().after==L"42" &&
           textOf(g.comparison)==selectedValues().description() && g.noticeText==L"已应用，待保存",
           "Enter updates the visible comparison, its accessible text and the unsaved status");
+    check(textOf(g.notice)==tr(g.noticeText),"The status control uses the active language");
     const auto key=g.selected;
     command(FILTER_CHANGED,BN_CLICKED);
     SetWindowTextW(g.search,L"not-a-match");
