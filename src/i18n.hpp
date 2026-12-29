@@ -32,6 +32,8 @@ inline const std::map<std::wstring,Entry>& dictionary(){
         const wchar_t* data[]={
 // Chinese, English, Japanese, Korean, German, French, Spanish, Brazilian Portuguese, Russian, Turkish.
 L"Ctrl+1 / 2 / 3  定位资源并编辑|Ctrl+1 / 2 / 3  Edit a resource|Ctrl+1 / 2 / 3  資源を選択して編集|Ctrl+1 / 2 / 3  자원 선택 및 편집|Ctrl+1 / 2 / 3  Ressource bearbeiten|Ctrl+1 / 2 / 3  Modifier une ressource|Ctrl+1 / 2 / 3  Editar un recurso|Ctrl+1 / 2 / 3  Editar um recurso|Ctrl+1 / 2 / 3  Изменить ресурс|Ctrl+1 / 2 / 3  Kaynak düzenle",
+L"正在编辑|Editing|編集中|편집 중|In Bearbeitung|En cours|En edición|Em edição|Редактирование|Düzenleniyor",
+L"清除筛选|Clear filters|絞り込みを解除|필터 지우기|Filter löschen|Effacer les filtres|Quitar filtros|Limpar filtros|Сбросить фильтры|Filtreleri temizle",
 L"范围|Range|範囲|범위|Bereich|Plage|Rango|Faixa|Диапазон|Aralık",
 L"农业扩张决策|Farm decision|農業拡大の決定|농업 확장 결정|Beschluss · Agrar|Décision agricole|Decisión agraria|Decisão agrícola|Решение · агросектор|Tarım kararı",
 L"农业扩张政策|Farm policy|農業拡大の政策|농업 확장 정책|Agrarpolitik|Politique agricole|Política agraria|Política agrícola|Аграрная политика|Tarım politikası",

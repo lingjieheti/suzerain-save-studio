@@ -1,12 +1,7 @@
 #pragma once
 // Drawing for the save picker. All dimensions use the dialog's own monitor DPI.
 inline void surface(const State& s,HDC dc,RECT box,COLORREF color,COLORREF edge,int radius,int weight=1){
-    HBRUSH brush=CreateSolidBrush(color);
-    HPEN pen=CreatePen(PS_SOLID,std::max(1,s.scale(weight)),edge);
-    auto oldBrush=SelectObject(dc,brush),oldPen=SelectObject(dc,pen);
-    const int diameter=s.scale(glass::enabled()?radius:Theme::radius(radius));
-    RoundRect(dc,box.left,box.top,box.right,box.bottom,diameter,diameter);
-    SelectObject(dc,oldPen);SelectObject(dc,oldBrush);DeleteObject(pen);DeleteObject(brush);
+    roundSurface(dc,box,color,edge,s.scale(radius)/2,std::max(1,s.scale(weight)));
 }
 inline void lettering(HDC dc,const std::wstring& caption,RECT box,HFONT font,COLORREF color,UINT align){
     auto old=SelectObject(dc,font);
@@ -50,25 +45,12 @@ inline void focusRing(const State& s,HDC dc,RECT box,COLORREF ink,int diameter){
     RoundRect(dc,box.left,box.top,box.right,box.bottom,s.scale(diameter),s.scale(diameter));
     RestoreDC(dc,saved);DeleteObject(pen);
 }
-inline void archiveMark(const State& s,HDC dc){
-    const RECT mark=s.headingIcon;
-    const auto base=Theme::accentInk;
-    auto rect=[&](int x,int y,int w,int h){return RECT{mark.left+s.scale(x),mark.top+s.scale(y),mark.left+s.scale(x+w),mark.top+s.scale(y+h)};};
-    const auto mid=glass::mix(Theme::panel,base,.36);
-    const auto front=Theme::dark()?Theme::select:Theme::panel;
-    // Three overlapping folios identify the library at title size.
-    surface(s,dc,rect(8,5,22,26),mid,mid,7);
-    surface(s,dc,rect(11,9,23,26),glass::mix(mid,front,.4),mid,7);
-    surface(s,dc,rect(14,13,22,25),front,base,7);
-    ::fill(dc,rect(18,21,12,2),base);
-    ::fill(dc,rect(18,26,8,1),mid);
-}
 // Child windows sample this same canvas so their corners reveal the material beneath them.
 inline void drawBackdrop(const State& s,HDC dc,const RECT& client){
     const bool material=glass::enabled();
     if(material)glass::wash(dc,client,Theme::bg);
     else ::fill(dc,client,Theme::bg);
-    surface(s,dc,s.library,Theme::panel,Theme::line,22);
+    surface(s,dc,s.library,Theme::panel,Theme::line,32);
     // The live entry is its own lens. The practice instructions and the
     // save table have a stable reading surface, even on the clear finish.
     RECT live{};
@@ -78,12 +60,13 @@ inline void drawBackdrop(const State& s,HDC dc,const RECT& client){
     const COLORREF liveTint=glass::mix(Theme::sidebar,Theme::accent,Theme::dark()?.09:.12);
     glass::surface(dc,live,liveTint,s.scale(s.stacked?20:24));
     if(material){
-        glass::surface(dc,s.headerTools,Theme::sidebar,s.scale(20));
-        RECT appearance{};GetWindowRect(s.appearance,&appearance);
-        MapWindowPoints(nullptr,s.win,reinterpret_cast<POINT*>(&appearance),2);
-        const int mid=(s.headerTools.top+s.headerTools.bottom)/2;
-        RECT split{appearance.right+s.scale(3),mid-s.scale(7),appearance.right+s.scale(3)+1,mid+s.scale(7)};
-        ::fill(dc,split,glass::mix(Theme::line,Theme::muted,.2));
+        RECT appearance{},browse{};
+        GetWindowRect(s.appearance,&appearance);GetWindowRect(s.browse,&browse);
+        for(auto* button:{&appearance,&browse}){
+            MapWindowPoints(nullptr,s.win,reinterpret_cast<POINT*>(button),2);
+            InflateRect(button,s.scale(3),s.scale(3));
+            glass::surface(dc,*button,Theme::sidebar,s.scale(20));
+        }
     }
     if(!s.stacked){
         for(HWND action:{s.riziaDemo,s.lensDemo}){
@@ -93,7 +76,8 @@ inline void drawBackdrop(const State& s,HDC dc,const RECT& client){
             ::fill(dc,divider,Theme::line);
         }
     }
-    if(!IsRectEmpty(&s.headingIcon))archiveMark(s,dc);
+    if(!IsRectEmpty(&s.headingIcon))
+        paintArchiveIcon(dc,s.headingIcon.left,s.headingIcon.top,s.scale(41));
     const int inset=material?s.library.left:0;
     RECT divider{inset,s.scale(s.footerY),client.right-inset,s.scale(s.footerY)+1};
     ::fill(dc,divider,Theme::line);
@@ -134,6 +118,10 @@ inline void drawCaption(State& s,const DRAWITEMSTRUCT& d){
     SetBkMode(d.hDC,TRANSPARENT);
     RECT bounds=d.rcItem;
     const auto text=textOf(d.hwndItem);
+    if(path && !text.empty() && bounds.right-bounds.left>=s.scale(100)){
+        symbol(s,d.hDC,LIST,bounds.left,(bounds.bottom-s.scale(18))/2,Theme::muted);
+        bounds.left+=s.scale(24);
+    }
     DrawTextW(d.hDC,text.c_str(),static_cast<int>(text.size()),&bounds,DT_NOPREFIX|
         (hint?DT_WORDBREAK:DT_SINGLELINE|DT_VCENTER|(path?DT_PATH_ELLIPSIS:DT_END_ELLIPSIS)));
     SelectObject(d.hDC,old);
@@ -207,6 +195,7 @@ inline void drawButton(State& s,const DRAWITEMSTRUCT& d){
     const bool quiet=id==IDCANCEL||id==RESCAN||id==ADD_FOLDER||id==SUPPORT||demo||live||inGlassGroup;
     const bool plain=quiet&&!hover&&!focus&&!pressed;
     if(id==SUPPORT&&plain)fg=Theme::muted;
+    if(id==BROWSE&&!disabled)fg=Theme::accentInk;
     RECT segment=box;
     if(inGlassGroup||live||demo)InflateRect(&segment,-s.scale(3),-s.scale(3));
     if(!plain){
@@ -245,6 +234,13 @@ inline void drawButton(State& s,const DRAWITEMSTRUCT& d){
         chevron(s,d.hDC,box.right-s.scale(13),hmid,Theme::muted);
     }else if(live){
         drawLiveEntry(s,d.hDC,box,label,fg);
+    }else if(demo && s.stacked && labelWidth+s.scale(6)>width){
+        // Wrap long localized campaign names and keep all three choices
+        // discoverable even in the minimum-size dialog.
+        const auto old=SelectObject(d.hDC,s.small);
+        SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,fg);
+        DrawTextW(d.hDC,label.c_str(),-1,&textBox,DT_CENTER|DT_WORDBREAK|DT_NOPREFIX|DT_END_ELLIPSIS);
+        SelectObject(d.hDC,old);
     }else if(demo&&!s.stacked){
         const int tileX=box.left+s.scale(9),tileSize=s.scale(32);
         RECT tile{tileX,hmid-tileSize/2,tileX+tileSize,hmid+(tileSize+1)/2};

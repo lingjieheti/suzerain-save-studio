@@ -12,7 +12,7 @@ constexpr UINT gridValidationMessage=WM_APP+4;
 enum { NAV_BASE=200, HISTORY_UNDO=220, HISTORY_REDO, CONFIRM_SAVE, PATCH_IMPORT,
        PATCH_EXPORT, BOOL_FALSE, BOOL_TRUE, COPY_KEY, BACKUP_REFRESH, BACKUP_FOLDER,
        BACKUP_RESTORE, BACKUP_CANCEL, HELP_LICENSES, HELP_USAGE, RELOAD, LANGUAGE, EXPORT_CSV, REVIEW_REVERT, APPEARANCE,
-       FIELD_FAVORITE, FILTER_FAVORITES, CLEAR_FIELD_SEARCH, SUPPORT_AUTHOR,
+       FIELD_FAVORITE, FILTER_FAVORITES, CLEAR_FIELD_SEARCH, SUPPORT_AUTHOR, CLEAR_FILTERS,
        RESOURCE_FIRST=260, RESOURCE_LAST=RESOURCE_FIRST+2 };
 inline bool resourceControl(int id){ return id>=RESOURCE_FIRST && id<=RESOURCE_LAST; }
 #include "appearance.hpp"
@@ -27,7 +27,7 @@ struct FieldPageState {
 };
 struct FieldCaption { std::wstring label, searchText; };
 struct App {
-    HWND win{},path{},meta{},grid{},search{},name{},desc{},edit{},oldValue{},valueLabel{},notice{},helpText{},empty{};
+    HWND win{},path{},meta{},grid{},search{},name{},desc{},edit{},oldValue{},comparison{},valueLabel{},notice{},helpText{},empty{};
     std::map<int,HWND> controls;
     HFONT font{},small{},title{},large{},bold{},mono{},brand{},emphasis{},tableNumber{},compactNumber{};
     HBRUSH bg{},panel{},input{}; HIMAGELIST rowHeight{};
@@ -42,6 +42,7 @@ struct App {
     bool favoritesOnly=false;
     std::wstring reviewError,gridValidationError;
     size_t previewCount=0;
+    int appearanceWidth=145;
     std::map<std::string,std::string> review;
     std::vector<save_backup::Item> backups; int backupIndex=-1;
     std::unique_ptr<rizia::Document> backupDoc;
@@ -150,24 +151,42 @@ LRESULT CALLBACK headerProc(HWND h,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR
     if(m==WM_PRINTCLIENT){paintWorkspaceHeader(h,(HDC)wp);return 0;}
     return DefSubclassProc(h,m,wp,lp);
 }
+void resizeFieldRows(){
+    if(!g.grid)return;
+    const int height=px(g.tab==4 || g.tab==5?52:37);
+    int w=0,h=0;
+    if(g.rowHeight && ImageList_GetIconSize(g.rowHeight,&w,&h) && h==height)return;
+    auto rows=ImageList_Create(1,height,ILC_COLOR32,1,1);
+    if(!rows)return;
+    ListView_SetImageList(g.grid,rows,LVSIL_SMALL);
+    if(g.rowHeight)ImageList_Destroy(g.rowHeight);
+    g.rowHeight=rows;
+}
 void fonts(){
     HFONT old[]={g.font,g.small,g.title,g.large,g.bold,g.mono,g.brand,g.emphasis,g.tableNumber,g.compactNumber};
     const auto faces=typography::chooseFaces(i18n::language);
     auto make=[](int dip,const wchar_t* face,LONG weight=FW_NORMAL){return typography::make(g.dpi,dip,face,weight);};
     g.font=make(14,faces.text);g.small=make(13,faces.text);
     g.emphasis=make(14,faces.emphasis,faces.emphasisWeight);
-    g.title=make(26,faces.emphasis,faces.emphasisWeight);g.bold=make(17,faces.emphasis,faces.emphasisWeight);
+    g.title=make(27,faces.emphasis,faces.emphasisWeight);g.bold=make(18,faces.emphasis,faces.emphasisWeight);
     g.large=make(32,typography::numbers);g.compactNumber=make(19,typography::numbers);
     g.tableNumber=make(15,typography::numbers);g.mono=make(20,typography::numbers);
     g.brand=make(21,L"Segoe UI Semibold");
+    // Measure every local theme name once per font/DPI change. Switching
+    // between them should never move the Appearance button under the mouse.
+    auto dc=GetDC(g.win);
+    g.appearanceWidth=145;
+    for(int i=0;i<Theme::count;++i){
+        const auto label=std::wstring(Theme::label())+L" · "+Theme::name(i);
+        const int width=MulDiv(typography::width(dc,g.small,label),96,g.dpi);
+        g.appearanceWidth=std::max(g.appearanceWidth,width+46);
+    }
+    ReleaseDC(g.win,dc);
     if(g.win)EnumChildWindows(g.win,[](HWND h,LPARAM){SendMessageW(h,WM_SETFONT,(WPARAM)g.font,TRUE);return TRUE;},0);
     for(HWND h:{g.path,g.meta,g.notice,g.oldValue,g.valueLabel})if(h)SendMessageW(h,WM_SETFONT,(WPARAM)g.small,TRUE);
     if(g.name)SendMessageW(g.name,WM_SETFONT,(WPARAM)g.bold,TRUE);
     if(g.edit)SendMessageW(g.edit,WM_SETFONT,(WPARAM)g.mono,TRUE);
-    if(g.grid){
-        auto rows=ImageList_Create(1,px(34),ILC_COLOR32,1,1);
-        if(rows){ListView_SetImageList(g.grid,rows,LVSIL_SMALL);if(g.rowHeight)ImageList_Destroy(g.rowHeight);g.rowHeight=rows;}
-    }
+    resizeFieldRows();
     for(auto h:old)if(h)DeleteObject(h);
 }
 
@@ -301,6 +320,30 @@ void showLensRange(const rizia::Field& field,const std::string& input){
     if(uiText[g.desc]!=detail)setText(g.desc,detail);
 }
 void updateResourceCards();
+
+// The native static control and the painted comparison use the same two
+// committed values. Draft input stays in the edit box until it is applied.
+struct ValueComparison {
+    std::wstring before,after;
+    bool numeric=false;
+    std::wstring description() const {
+        if(before.empty())return {};
+        return tr(L"原值")+L" "+before+L"    "+tr(g.tab==5?L"保存为":L"待保存")+L" "+after;
+    }
+};
+ValueComparison selectedValues(){
+    const auto* field=g.doc?g.doc->find(g.selected):nullptr;
+    if(!field || g.tab>5)return {};
+    const auto& changes=g.tab==5?g.review:pending();
+    const auto it=changes.find(g.selected);
+    auto display=[&](const std::string& value){return displayValue(value,field->is_bool,i18n::language);};
+    return {display(field->value),it==changes.end()?L"—":display(it->second),!field->is_bool};
+}
+void updateComparison(){
+    const auto caption=selectedValues().description();
+    if(caption!=textOf(g.comparison))rawText(g.comparison,caption);
+    InvalidateRect(g.comparison,nullptr,FALSE);
+}
 void updateStatus(){
     bool loaded=bool(g.doc),any=!pending().empty()||g.editingDirty;
     for(int id:std::initializer_list<int>{PRESET99,PRESET999,SAVE,PATCH_IMPORT,AUTOCAP,RELOAD})EnableWindow(ctl(id),loaded);
@@ -309,6 +352,7 @@ void updateStatus(){
         EnableWindow(ctl(PRESET999),lensPresetTarget(lensStress).has_value());
     }
     if(g.tab==0)updateResourceCards();
+    updateComparison();
     const bool validReview=loaded&&g.tab==5&&g.reviewError.empty();
     const bool changed=validReview&&!g.review.empty();
     EnableWindow(ctl(CONFIRM_SAVE),changed&&!g.demoResource&&g.backupCopyTarget.empty());
@@ -741,6 +785,7 @@ void showReviewSelection(){
     setText(g.name,g.review.empty()?L"没有待保存项":std::to_wstring(g.review.size())+L" 项即将保存");
     if(g.selected.empty())setText(g.oldValue,L"");
     else rawText(g.oldValue,label(g.selected));
+    updateComparison();
     std::wstring targetText;
     if(!g.backupCopyTarget.empty())targetText=tr(L"请将备份另存为独立的 .json 存档。");
     else if(g.demoResource)targetText=tr(L"示例只能另存为新文件。");
@@ -751,6 +796,7 @@ void showReviewSelection(){
 }
 
 void refresh(bool searchOnly){
+    resizeFieldRows();
     if(g.tab!=5)updatePreviewCount();
     if(g.tab==6){refreshBackups();layout();return;}
     if(g.tab==7){layout();updateStatus();return;}
@@ -1085,7 +1131,7 @@ void exportCSV(){
 #include "workspace_view.hpp"
 LRESULT CALLBACK editProc(HWND w,UINT m,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR){
     if(m==WM_GETDLGCODE){auto flags=DefSubclassProc(w,m,wp,lp);auto*msg=(MSG*)lp;return (wp==VK_RETURN||(msg&&msg->wParam==VK_RETURN))?flags|DLGC_WANTALLKEYS:flags;}
-    if(m==WM_KEYDOWN&&wp==VK_RETURN){applyInput();return 0;}return DefSubclassProc(w,m,wp,lp);
+    if(m==WM_KEYDOWN&&wp==VK_RETURN){command(APPLY,BN_CLICKED);return 0;}return DefSubclassProc(w,m,wp,lp);
 }
 LRESULT CALLBACK fieldGridProc(HWND grid,UINT message,WPARAM key,LPARAM detail,UINT_PTR,DWORD_PTR){
     const auto result=DefSubclassProc(grid,message,key,detail);
@@ -1115,14 +1161,16 @@ void createControls(){
     g.search=control(L"EDIT",L"",WS_TABSTOP|ES_AUTOHSCROLL,SEARCH);
     button(L"清除搜索",CLEAR_FIELD_SEARCH);
     button(L"只看待保存",FILTER_CHANGED);button(L"只看收藏",FILTER_FAVORITES);button(L"导入方案",PATCH_IMPORT);
-    g.grid=control(WC_LISTVIEWW,L"",WS_TABSTOP|LVS_REPORT|LVS_OWNERDATA|LVS_SINGLESEL|LVS_SHOWSELALWAYS|LVS_SHAREIMAGELISTS,GRID);
+    g.empty=control(L"STATIC",L"",SS_CENTER|SS_NOPREFIX);
+    button(L"清除筛选",CLEAR_FILTERS);
+    g.grid=control(WC_LISTVIEWW,L"",WS_CLIPSIBLINGS|WS_TABSTOP|LVS_REPORT|LVS_OWNERDATA|LVS_SINGLESEL|LVS_SHOWSELALWAYS|LVS_SHAREIMAGELISTS,GRID);
     SetWindowSubclass(g.grid,fieldGridProc,1,0);
     configureSearchField(g.search,g.grid,L"搜索项目或存档字段");
     SetWindowTheme(g.grid,Theme::dark()?L"DarkMode_Explorer":L"Explorer",nullptr);
     ListView_SetExtendedListViewStyle(g.grid,LVS_EX_FULLROWSELECT|LVS_EX_DOUBLEBUFFER|LVS_EX_LABELTIP);
     ListView_SetBkColor(g.grid,Theme::panel);ListView_SetTextBkColor(g.grid,Theme::panel);ListView_SetTextColor(g.grid,Theme::text);
     
-    g.empty=control(L"STATIC",L"",SS_CENTER);
+    g.comparison=control(L"STATIC",L"",SS_OWNERDRAW|SS_NOTIFY|SS_NOPREFIX);
     g.name=control(L"STATIC",L"选择一个项目",SS_NOPREFIX);g.oldValue=control(L"STATIC",L"",SS_ENDELLIPSIS|SS_NOPREFIX);g.valueLabel=control(L"STATIC",L"新值",0);g.desc=control(L"EDIT",L"",WS_TABSTOP|WS_VSCROLL|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL);
     button(L"收藏字段",FIELD_FAVORITE);
     SetWindowSubclass(g.desc,detailProc,1,0);
@@ -1161,6 +1209,17 @@ void command(int id,int code){
     if(id>=NAV_BASE&&id<NAV_BASE+8){navigate(id-NAV_BASE);return;}
     switch(id){
     case CLEAR_FIELD_SEARCH:clearSearchField(g.search);break;
+    case CLEAR_FILTERS:
+        if(g.tab<5 && g.rows.empty()){
+            auto& page=g.pages[g.tab];
+            page.changedOnly=g.changedOnly=false;
+            if(g.tab==4)g.favoritesOnly=false;
+            page.query.clear();
+            g.populating=true;rawText(g.search,L"");g.populating=false;
+            refresh(true);
+            SetFocus(g.rows.empty()?g.search:g.grid);
+        }
+        break;
     case OPEN:{auto p=pickFile();if(!p.empty())loadDocument(p);break;}case LATEST:chooseSave();break;
     case RELOAD:if(g.demoResource)loadDemo(g.demoResource);else if(g.doc){auto current=g.file;loadDocument(current,true,DocumentLoad::Reload);}break;
     case FOLDER:{auto p=!g.file.empty()?g.file.parent_path():saveFolder();if(fs::exists(p))ShellExecuteW(g.win,L"open",p.c_str(),nullptr,nullptr,SW_SHOWNORMAL);else message(L"默认目录不存在，请手动打开存档。\r\n"+p.wstring());break;}
@@ -1240,12 +1299,24 @@ LRESULT CALLBACK windowProc(HWND w,UINT m,WPARAM wp,LPARAM lp){
     case WM_DPICHANGED:railMotion::settle();g.dpi=HIWORD(wp);{auto*r=(RECT*)lp;SetWindowPos(w,nullptr,r->left,r->top,r->right-r->left,r->bottom-r->top,SWP_NOZORDER|SWP_NOACTIVATE);}fonts();layout();return 0;
     case WM_LBUTTONDOWN:
         if(g.tab<5 && g.search){
+            if(IsWindowVisible(g.edit) && IsWindowEnabled(g.edit)){
+                RECT field{};GetWindowRect(g.edit,&field);
+                MapWindowPoints(nullptr,g.win,reinterpret_cast<POINT*>(&field),2);
+                InflateRect(&field,px(8),px(4));
+                const POINT p{GET_X_LPARAM(lp),GET_Y_LPARAM(lp)};
+                if(PtInRect(&field,p)){SetFocus(g.edit);return 0;}
+            }
             const auto a=workspaceGeometry();
             if(focusSearchWell(g.search,rect(a.left,a.toolsY,searchWidth(a),32),lp))return 0;
         }
         break;
     case WM_PAINT:paint();return 0;case WM_ERASEBKGND:return 1;
-    case WM_DRAWITEM:if(((DRAWITEMSTRUCT*)lp)->CtlType==ODT_BUTTON){
+    case WM_DRAWITEM:
+        if(reinterpret_cast<DRAWITEMSTRUCT*>(lp)->hwndItem==g.comparison){
+            drawComparison(*reinterpret_cast<DRAWITEMSTRUCT*>(lp));
+            return TRUE;
+        }
+        if(((DRAWITEMSTRUCT*)lp)->CtlType==ODT_BUTTON){
         const auto& item=*reinterpret_cast<DRAWITEMSTRUCT*>(lp);
         if(item.CtlID==CLEAR_FIELD_SEARCH)drawClearSearch(item,g.dpi);else drawButton(&item);
         return TRUE;}break;

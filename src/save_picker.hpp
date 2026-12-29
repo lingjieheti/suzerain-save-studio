@@ -4,6 +4,8 @@
 #include <shobjidl.h>
 #include "save_discovery.hpp"
 
+void paintArchiveIcon(HDC dc,int x,int y,int pixels);
+
 // The picker owns its controls and fonts. Discovery never touches the editor or files.
 namespace save_picker {
 enum { LIST=410, FILTER, ADD_FOLDER, RESCAN, STATUS, PATH, CAMPAIGN_FILTER, BROWSE, DEMO_MAIN, DEMO_RIZIA, LIVE_MODE, APPEARANCE, CLEAR_SEARCH, SUPPORT, DEMO_NEUTRAL, START_SCAN=WM_APP+44 };
@@ -24,7 +26,7 @@ struct State {
     int chosenDemo=0, appearanceIndex=-1, finishIndex=-1;
     typography::ChineseFont fontPreference=typography::Automatic;
     bool stacked=false, positioning=false, pointerReflection=false;
-    RECT library{}, practice{}, searchFrame{}, headingIcon{}, headerTools{};
+    RECT library{}, practice{}, searchFrame{}, headingIcon{};
     HDC backdrop{};
     HBITMAP backdropBitmap{};
     HGDIOBJ previousBitmap{};
@@ -89,10 +91,10 @@ inline void layout(State& s){
     const int w=MulDiv(r.right,96,s.dpi), h=MulDiv(r.bottom,96,s.dpi);
     const bool compact=h<500;
     s.stacked=w<830;
-    const int margin=s.stacked?16:26;
+    const int margin=s.stacked?16:24;
     const int inner=w-2*margin, top=compact?7:17, headerH=compact?43:59;
     const int bodyY=top+headerH+6;
-    const int gap=s.stacked?8:20, rail=std::clamp(inner/4,206,270);
+    const int gap=s.stacked?8:18, rail=std::clamp(inner*28/100,216,292);
     const int cardW=s.stacked?inner:inner-rail-gap;
     const int pad=s.stacked?10:14;
     s.footerY=h-(compact?48:62);
@@ -107,13 +109,12 @@ inline void layout(State& s){
     s.library=s.box(margin,bodyY,cardW,cardBottom-bodyY);
     s.searchFrame=s.box(filterX,filterY,filterW,30);
     const bool narrowHeader=w<660;
-    const int headingX=margin+(narrowHeader?0:55);
+    const int headingX=margin+(narrowHeader?0:52);
     const int browseWidth=narrowHeader?103:143;
     const int appearanceWidth=narrowHeader?138:179;
     const int browseX=w-margin-browseWidth;
-    const int appearanceX=browseX-8-appearanceWidth;
+    const int appearanceX=browseX-18-appearanceWidth;
     const int actionY=top+(compact?3:8);
-    s.headerTools=s.box(appearanceX-3,actionY-3,browseX+browseWidth-appearanceX+6,41);
     s.headingIcon=narrowHeader?RECT{}:s.box(margin,top+(compact?2:6),42,42);
     SendMessageW(s.heading,WM_SETFONT,(WPARAM)(narrowHeader?s.subheading:s.bold),FALSE);
     s.move(s.heading,headingX,actionY-4,appearanceX-headingX-9,43);
@@ -149,17 +150,21 @@ inline void layout(State& s){
         s.move(s.lensDemo,margin+pad+2*(itemWidth+6),by,itemWidth,bh);
         s.move(s.live,margin+practiceW+gap,y,liveWidth,bodyBottom-y);
     }else{
-        const int x=margin+cardW+gap, step=compact?38:46;
-        const int liveHeight=compact?48:62;
-        const int practiceY=bodyY+liveHeight+(compact?9:15);
-        const int buttonY=practiceY+(compact?76:89);
-        s.move(s.live,x,bodyY,rail,liveHeight);
-        s.practice=s.box(x,practiceY,rail,buttonY-practiceY+3*step+9);
-        s.move(s.practiceTitle,x+16,practiceY+9,rail-32,29);
-        s.move(s.practiceHint,x+16,practiceY+40,rail-32,buttonY-practiceY-40);
+        // Keep the library and its practice saves together. The separate
+        // in-game action remains reachable without competing with Open.
+        const int x=margin+cardW+gap;
+        const int liveHeight=compact?48:68;
+        const int step=compact?38:std::clamp((bodyBottom-bodyY-190)/3,42,54);
+        const int buttonY=bodyY+(compact?76:98);
+        const int practiceBottom=buttonY+3*step+9;
+        s.practice=s.box(x,bodyY,rail,practiceBottom-bodyY);
+        s.move(s.practiceTitle,x+16,bodyY+(compact?8:15),rail-32,29);
+        const int hintY=bodyY+(compact?39:47);
+        s.move(s.practiceHint,x+16,hintY,rail-32,buttonY-hintY);
         s.move(s.mainDemo,x+6,buttonY,rail-12,step);
         s.move(s.riziaDemo,x+6,buttonY+step,rail-12,step);
         s.move(s.lensDemo,x+6,buttonY+2*step,rail-12,step);
+        s.move(s.live,x,practiceBottom+(compact?8:15),rail,liveHeight);
     }
     const int footerButtons=s.footerY+(compact?6:12);
     HDC dc=GetDC(s.win);
@@ -178,7 +183,7 @@ inline void layout(State& s){
     const int columns=tableWidth-20;
     // Slot type and campaign name share the second line and a native subitem.
     // Date and time occupy separate lines so both stay visible at compact widths.
-    int widths[]={0,columns>=570?121:columns>=510?90:84,0,columns>=510?59:52,columns>=510?109:98};
+    int widths[]={0,columns>=570?134:columns>=510?90:84,0,columns>=510?59:52,columns>=510?109:98};
     widths[0]=std::max(108,columns-widths[1]-widths[2]-widths[3]-widths[4]);
     for(int i=0;i<5;++i)ListView_SetColumnWidth(s.list,i,s.scale(widths[i]));
     s.positioning=false;

@@ -23,7 +23,8 @@ void testInterfaceIcons(){
         for(auto symbol : {Symbol::Economy,Symbol::Inventory,Symbol::People,Symbol::Globe,Symbol::Sliders,
                            Symbol::Review,Symbol::Archive,Symbol::Book,Symbol::Heart,Symbol::Reload,
                            Symbol::Folder,Symbol::Open,Symbol::Saves,Symbol::Undo,Symbol::Redo,Symbol::Search,
-                           Symbol::Crown,Symbol::Pulse,Symbol::Arrow,Symbol::Document,Symbol::Wallet,Symbol::Coins,Symbol::Bolt}){
+                           Symbol::Crown,Symbol::Pulse,Symbol::Arrow,Symbol::Document,Symbol::Wallet,Symbol::Coins,Symbol::Bolt,
+                           Symbol::Star,Symbol::StarFilled,Symbol::Check,Symbol::Pencil}){
             std::fill_n(image.pixels,count,0x00ffffffu);
             icons::draw(image.dc,symbol,margin,margin,size,RGB(0,0,0));
             GdiFlush();
@@ -267,6 +268,48 @@ void testResourceCards(){
     i18n::setLanguage(oldLanguage);
     loadDocumentBytes(original,{},demo::neutralLens);
     navigate(0);
+}
+
+void testWorkspaceComparison(){
+    const int language=i18n::language;
+    RECT original{};GetWindowRect(g.win,&original);
+    SetWindowPos(g.win,nullptr,0,0,px(1280),px(900),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);
+    navigate(0);
+    loadDocumentBytes(demo::bytes(demo::rizia),{},demo::rizia);
+    const auto bytes=g.doc->original;
+    const auto area=workspaceGeometry();
+    check(area.splitResources && area.comparison() && area.inspectorY()==area.headerBottom,
+          "Resource selection and editing share the top of the wide workspace");
+    check(focusResource(0),"Select the demo budget for comparison");
+    SetWindowTextW(g.edit,L"42");
+    check(g.editingDirty && selectedValues().after==L"—" && pending().empty(),
+          "Typing alone never presents a draft as a staged value");
+    SendMessageW(g.edit,WM_KEYDOWN,VK_RETURN,0);
+    check(!g.editingDirty && selectedValues().before==L"10" && selectedValues().after==L"42" &&
+          textOf(g.comparison)==selectedValues().description() && g.noticeText==L"已应用，待保存",
+          "Enter updates the visible comparison, its accessible text and the unsaved status");
+    const auto key=g.selected;
+    command(FILTER_CHANGED,BN_CLICKED);
+    SetWindowTextW(g.search,L"not-a-match");
+    auto shown=[](HWND child){return (GetWindowLongPtrW(child,GWL_STYLE)&WS_VISIBLE)!=0;};
+    check(g.rows.empty() && shown(ctl(CLEAR_FILTERS)) && !shown(g.edit) && !shown(g.comparison),
+          "An empty filtered list replaces inactive editing controls with a clear action");
+    RECT action{};GetWindowRect(ctl(CLEAR_FILTERS),&action);
+    POINT hit{(action.left+action.right)/2,(action.top+action.bottom)/2};
+    ScreenToClient(g.win,&hit);
+    check(ChildWindowFromPointEx(g.win,hit,CWP_SKIPINVISIBLE|CWP_SKIPDISABLED)==ctl(CLEAR_FILTERS),
+          "The empty-state clear action receives pointer input above the native list");
+    command(CLEAR_FILTERS,BN_CLICKED);
+    check(!g.changedOnly && textOf(g.search).empty() && !shown(ctl(CLEAR_FILTERS)) &&
+          g.selected==key && GetFocus()==g.grid && pending().at(key)=="42" && shown(g.comparison),
+          "Clearing filters restores the selected row and leaves pending edits intact");
+    navigate(5);
+    check(selectedValues().after==L"42" && textOf(g.comparison)==selectedValues().description() &&
+          g.doc->original==bytes,"Review compares the actual save values without touching the source");
+    navigate(0);
+    command(UNDOONE,BN_CLICKED);
+    i18n::setLanguage(language);
+    SetWindowPos(g.win,nullptr,0,0,original.right-original.left,original.bottom-original.top,SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);
 }
 
 void testVirtualWorkspace(){
@@ -2745,6 +2788,7 @@ int main(int argc,char** argv){
         testBackupSaveAs();
         testReloadView();
         testResourceCards();
+        testWorkspaceComparison();
         testVirtualWorkspace();
         testNeutralLens();
         testSaveQueries();
